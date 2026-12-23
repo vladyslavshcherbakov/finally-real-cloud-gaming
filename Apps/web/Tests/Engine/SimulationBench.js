@@ -33,6 +33,7 @@ class SimulationRun {
   #settings;
   #gridSize;
   #elapsedSeconds = 0;
+  #driftedMetres = 0;
   #frameIndex = 0;
 
   constructor({ bench, simulation, sceneDepth, scene, settings, gridSize }) {
@@ -64,6 +65,7 @@ class SimulationRun {
     const frameTime = new FrameTime(1 / stepsPerSecond);
     for (let step = 0; step < stepCount; step++) {
       this.#elapsedSeconds += frameTime.simulationSeconds;
+      this.#driftedMetres += this.#settings.drift * frameTime.simulationSeconds;
       this.#frameIndex++;
       this.#simulation.advance(frameTime.simulationSeconds);
       this.#writeParams(frameTime, { windSources, vortices });
@@ -85,7 +87,8 @@ class SimulationRun {
     this.#bench.setParams({
       ...simulationParams({
         settings: this.#settings, scene: this.#scene, gridSize: field.size, cellCount: field.cellCount, canvasAspect: field.size[0] / field.size[1],
-        elapsedSeconds: this.#elapsedSeconds, frameIndex: this.#frameIndex, stepSeconds: frameTime.simulationSeconds, secondsSinceLight,
+        elapsedSeconds: this.#elapsedSeconds, driftedMetres: this.#driftedMetres,
+        frameIndex: this.#frameIndex, stepSeconds: frameTime.simulationSeconds, secondsSinceLight,
       }),
       ...solver.solverParams(frameTime),
     });

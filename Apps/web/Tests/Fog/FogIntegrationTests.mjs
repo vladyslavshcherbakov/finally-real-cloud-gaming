@@ -52,6 +52,16 @@ test('stillFog_halfADetailPeriodLater_looksTheSame', async () => {
   await environment.close();
 });
 
+test('fogPattern_whenTheDriftSettingChangesSecondsIntoTheGame_staysWhereItIs', async () => {
+  const environment = await harness.openEnvironment({ solver: 'curl', fogThickness: 2, clumps: 1.5, drift: 2 });
+  await environment.advanceSeconds(3);
+
+  const pictureChange = await environment.pictureChangeAfterSetting('drift', -2, WHOLE_FRAME);
+
+  assert.ok(pictureChange < 0.001, `mean change of the picture: ${pictureChange}`);
+  await environment.close();
+});
+
 test('loadingMessage_whileTheFogGrows_showsItsProgressAsAPercentage', async () => {
   const environment = await harness.openEnvironment();
 

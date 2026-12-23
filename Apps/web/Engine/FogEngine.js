@@ -34,6 +34,7 @@ export class FogEngine {
   #simulation = null;
   #phase = ENGINE_PHASES.starting;
   #elapsedSeconds = 0;
+  #driftedMetres = 0;
   #frameIndex = 0;
   #framesInFlight = 0;
   #framePace = new FramePace();
@@ -156,6 +157,7 @@ export class FogEngine {
     const previousCanvasAspect = this.#canvasAspect;
     if (this.#frameTarget.resizeToDisplaySize()) this.#rebuildGridKeepingTheFog(previousCanvasAspect);
     this.#elapsedSeconds += frameTime.simulationSeconds;
+    this.#driftedMetres += this.#settings.values.drift * frameTime.simulationSeconds;
     this.#simulation.advance(frameTime.simulationSeconds);
     this.#diagnosticsLog.advance(frameTime.simulationSeconds);
     this.#frameIndex++;
@@ -240,7 +242,8 @@ export class FogEngine {
       ...simulationParams({
         settings, scene: this.#scene, gridSize: this.#simulation.field.size, cellCount: this.#simulation.field.cellCount,
         canvasAspect: this.#canvasAspect,
-        elapsedSeconds: this.#elapsedSeconds, frameIndex: this.#frameIndex, stepSeconds: frameTime.simulationSeconds,
+        elapsedSeconds: this.#elapsedSeconds, driftedMetres: this.#driftedMetres,
+        frameIndex: this.#frameIndex, stepSeconds: frameTime.simulationSeconds,
         secondsSinceLight: this.#simulation.secondsSinceLight,
       }),
       ...this.#simulation.solver.solverParams(frameTime),

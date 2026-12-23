@@ -9,6 +9,7 @@ fn sunColor() -> vec3f { return vec3f(params.sunColorR, params.sunColorG, params
 fn skyColor() -> vec3f { return vec3f(params.skyColorR, params.skyColorG, params.skyColorB); }
 fn groundColor() -> vec3f { return vec3f(params.groundColorR, params.groundColorG, params.groundColorB); }
 fn windDrift() -> vec3f { return vec3f(params.windDriftX, params.windDriftY, params.windDriftZ); }
+fn driftedMetres() -> vec3f { return vec3f(params.driftedMetresX, params.driftedMetresY, params.driftedMetresZ); }
 
 fn isInsideGrid(cell: vec3i) -> bool {
   return all(cell >= vec3i(0)) && all(cell < gridSizeInCells());

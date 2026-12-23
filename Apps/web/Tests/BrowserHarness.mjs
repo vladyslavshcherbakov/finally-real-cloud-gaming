@@ -152,6 +152,15 @@ export class EnvironmentPage {
     }, [seconds, region]);
   }
 
+  async pictureChangeAfterSetting(key, value, region) {
+    return this.page.evaluate(async ([settingKey, settingValue, canvasRegion]) => {
+      const pictureBefore = await window.environment.capture();
+      window.environment.changeSetting(settingKey, settingValue);
+      await window.environment.advance(1);
+      return (await window.environment.capture()).meanDifference(pictureBefore, canvasRegion);
+    }, [key, value, region]);
+  }
+
   async viewFingerprints(views) {
     return this.page.evaluate(async (viewNames) => {
       const fingerprints = {};

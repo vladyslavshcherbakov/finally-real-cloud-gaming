@@ -20,6 +20,7 @@ export const PARAM_FIELDS = [
   'flipRatio',
   'respawnFractionPerStep', 'gasStiffness', 'particlesPerCell', 'isAirCompressible',
   'noiseSlabStart', 'lightBlend',
+  'driftedMetresX', 'driftedMetresY', 'driftedMetresZ',
 ];
 
 const UNIFORM_ALIGNMENT_FLOATS = 4;

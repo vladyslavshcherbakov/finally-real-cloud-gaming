@@ -5,15 +5,16 @@ import { DEBUG_VIEWS } from '../../../Shared/Domain/Entities/Settings.js';
 const NEAR_SLICE_METRES = 1;
 const SOLID_THICKNESS_FACTOR = 0.5;
 const LIGHT_SMOOTHING_SECONDS = 0.8;
+const DRIFT_DIRECTION = [1, 0, 0.3];
 
-export function simulationParams({ settings, scene, gridSize, cellCount, canvasAspect, elapsedSeconds, frameIndex, stepSeconds, secondsSinceLight }) {
+export function simulationParams({ settings, scene, gridSize, cellCount, canvasAspect, elapsedSeconds, driftedMetres, frameIndex, stepSeconds, secondsSinceLight }) {
   return {
     ...timeParams(elapsedSeconds, frameIndex, stepSeconds),
     ...gridParams(gridSize, cellCount, scene),
     ...viewParams(scene, canvasAspect),
     ...lightParams(settings, scene, secondsSinceLight),
     ...fogParams(settings),
-    ...windParams(settings),
+    ...windParams(settings, driftedMetres),
     ...lookParams(settings),
   };
 }
@@ -77,12 +78,19 @@ function fogParams(settings) {
   };
 }
 
-function windParams(settings) {
+function windParams(settings, driftedMetres) {
+  const [windDriftX, windDriftY, windDriftZ] = alongTheDrift(settings.drift);
+  const [driftedMetresX, driftedMetresY, driftedMetresZ] = alongTheDrift(driftedMetres);
   return {
-    windDriftX: settings.drift, windDriftY: 0, windDriftZ: settings.drift * 0.3, turbulenceMetresPerSecond: settings.turbulence,
+    windDriftX, windDriftY, windDriftZ, turbulenceMetresPerSecond: settings.turbulence,
+    driftedMetresX, driftedMetresY, driftedMetresZ,
     vorticityConfinement: settings.vorticity, damping: settings.damping,
     windStrength: settings.windStrength, windRadius: settings.windRadius, wakeMixing: settings.wakeMixing, isAirCompressible: 0,
   };
+}
+
+function alongTheDrift(length) {
+  return DRIFT_DIRECTION.map((share) => share * length);
 }
 
 function lookParams(settings) {

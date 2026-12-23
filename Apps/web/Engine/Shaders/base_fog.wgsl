@@ -6,7 +6,7 @@ const SWIRL_SPEED_SCALE = 0.12;
 
 fn baseFogDensity(gridPoint: vec3f) -> f32 {
   let viewPoint = viewPosition(gridPoint);
-  let clumpPoint = (viewPoint - windDrift() * params.elapsedSeconds) * CLUMP_SCALE_PER_METRE;
+  let clumpPoint = (viewPoint - driftedMetres()) * CLUMP_SCALE_PER_METRE;
   let largeClumps = textureSampleLevel(flowNoise, repeatSampler, clumpPoint, 0.0).a;
   let smallClumps = textureSampleLevel(flowNoise, repeatSampler, clumpPoint * 2.9 + vec3f(0.37), 0.0).a;
   let clumpShape = smoothstep(0.3, 0.75, largeClumps * 0.7 + smallClumps * 0.3);
@@ -20,7 +20,7 @@ fn swirlingAirVelocity(gridPoint: vec3f) -> vec3f {
   var scale = SWIRL_SCALE_PER_METRE;
   var weight = 1.0;
   for (var octave = 0; octave < 2; octave++) {
-    let noisePoint = (viewPoint - windDrift() * params.elapsedSeconds) * scale
+    let noisePoint = (viewPoint - driftedMetres()) * scale
       + vec3f(0.0, 0.0, params.elapsedSeconds * 0.02 * f32(octave + 1));
     curl += weight * textureSampleLevel(flowNoise, repeatSampler, noisePoint, 0.0).xyz;
     scale *= SWIRL_OCTAVE_SCALE;
