@@ -44,10 +44,39 @@ test('wind_whenTheFingerIsLifted_puffsOutForHalfASecondAndStops', () => {
   const pointerWind = new PointerWind();
   pointerWind.pointerPressed({ id: 7, kind: POINTER_KINDS.touch, u: 0.2, v: 0.3, timeSeconds: 0 });
 
-  pointerWind.pointerReleased({ id: 7, timeSeconds: 0 });
+  releaseAndLeave(pointerWind, { id: 7, timeSeconds: 0 });
 
   const strengths = [0, 0.25].map((nowSeconds) => sourcesAt(pointerWind, nowSeconds)[0].outwardStrength);
   assert.deepEqual([...strengths, sourcesAt(pointerWind, 1).length], [1, 0.5, 0]);
+});
+
+test('wind_whenAMouseLeavesTheScreen_stops', () => {
+  const pointerWind = new PointerWind();
+  pointerWind.pointerMoved({ id: 1, kind: POINTER_KINDS.mouse, u: 0.5, v: 0.5, timeSeconds: 0 });
+
+  pointerWind.pointerLeft({ id: 1 });
+
+  assert.deepEqual(sourcesAt(pointerWind, 0), []);
+});
+
+test('wind_whenAMouseReleasesItsButtonOutsideTheScreen_stopsWithThePuff', () => {
+  const pointerWind = new PointerWind();
+  pointerWind.pointerPressed({ id: 1, kind: POINTER_KINDS.mouse, u: 0.5, v: 0.5, timeSeconds: 0 });
+
+  releaseAndLeave(pointerWind, { id: 1, timeSeconds: 0 });
+
+  const [puffingSource] = sourcesAt(pointerWind, 0.25);
+  assert.deepEqual([puffingSource.outwardStrength, sourcesAt(pointerWind, 1).length], [0.5, 0]);
+});
+
+test('wind_whenAMouseComesBackDuringItsPuff_blowsAlongItsMovesAfterIt', () => {
+  const pointerWind = new PointerWind();
+  pointerWind.pointerPressed({ id: 1, kind: POINTER_KINDS.mouse, u: 0.5, v: 0.5, timeSeconds: 0 });
+  releaseAndLeave(pointerWind, { id: 1, timeSeconds: 0 });
+
+  pointerWind.pointerMoved({ id: 1, kind: POINTER_KINDS.mouse, u: 0.5, v: 0.5, timeSeconds: 0.25 });
+
+  assert.equal(sourcesAt(pointerWind, 1).length, 1);
 });
 
 test('wind_whenAFingerStopsAfterADrag_doesNotBlowBackward', () => {
@@ -264,6 +293,11 @@ test('vortex_fromASmallCircle_isWiderThanTheCircle', () => {
 test('pointerKind_whenTheBrowserReportsAnUnknownKind_failsNamingIt', () => {
   assert.throws(() => pointerKind('stylus'), (error) => error instanceof UnknownPointerKind && error.rawKind === 'stylus');
 });
+
+function releaseAndLeave(pointerWind, { id, timeSeconds }) {
+  pointerWind.pointerReleased({ id, timeSeconds });
+  pointerWind.pointerLeft({ id });
+}
 
 function circle(pointerWind, { id, kind, turns, direction, driftUPerSecond = 0 }) {
   const moveCount = Math.round(turns * CIRCLE.movesPerTurn);

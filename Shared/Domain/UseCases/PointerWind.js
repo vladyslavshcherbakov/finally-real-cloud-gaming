@@ -83,7 +83,9 @@ export class PointerWind {
 
   pointerLeft({ id }) {
     const pointer = this.#pointersById.get(id);
-    if (pointer && pointer.phase.name !== 'pressed') this.#pointersById.delete(id);
+    if (!pointer) return;
+    pointer.phase = nextPhase(pointer, { name: 'left' });
+    if (pointer.phase === GONE) this.#pointersById.delete(id);
   }
 
   windSources({ nowSeconds, realSeconds, strength, radius }) {
@@ -182,15 +184,46 @@ function nextPhase(pointer, event) {
     case 'pressed':
       return Object.freeze({ name: 'pressed', travelledUv: 0 });
     case 'moved':
-      if (pointer.phase.name !== 'pressed') return pointer.phase;
-      return Object.freeze({ name: 'pressed', travelledUv: pointer.phase.travelledUv + event.distanceUv });
+      return phaseAfterMove(pointer, event.distanceUv);
     case 'released':
-      return Object.freeze({ name: 'puffing', releasedAtSeconds: event.timeSeconds, tapShare: tapShareOf(pointer.phase) });
+      return Object.freeze({
+        name: 'puffing', releasedAtSeconds: event.timeSeconds, tapShare: tapShareOf(pointer.phase), phaseAfterwards: phaseAfterAPuff(pointer.kind),
+      });
+    case 'left':
+      return phaseAfterLeaving(pointer.phase);
     case 'clockTicked':
       if (pointer.phase.name !== 'puffing' || event.nowSeconds - pointer.phase.releasedAtSeconds < PUFF_AFTER_RELEASE_SECONDS) return pointer.phase;
-      return pointer.kind.staysAfterRelease ? HOVERING : GONE;
+      return pointer.phase.phaseAfterwards;
     default:
       throw new UnknownPointerEvent(event.name);
+  }
+}
+
+function phaseAfterAPuff(kind) {
+  return kind.staysAfterRelease ? HOVERING : GONE;
+}
+
+function phaseAfterMove(pointer, distanceUv) {
+  switch (pointer.phase.name) {
+    case 'pressed':
+      return Object.freeze({ name: 'pressed', travelledUv: pointer.phase.travelledUv + distanceUv });
+    case 'puffing':
+      return Object.freeze({ ...pointer.phase, phaseAfterwards: phaseAfterAPuff(pointer.kind) });
+    case 'hovering':
+    case 'gone':
+      return pointer.phase;
+  }
+}
+
+function phaseAfterLeaving(phase) {
+  switch (phase.name) {
+    case 'hovering':
+    case 'gone':
+      return GONE;
+    case 'pressed':
+      return phase;
+    case 'puffing':
+      return Object.freeze({ ...phase, phaseAfterwards: GONE });
   }
 }
 
