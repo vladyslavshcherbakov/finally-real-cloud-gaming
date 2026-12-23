@@ -2,7 +2,7 @@ import { requestGpuDevice } from '../../Engine/Gpu/GpuDevice.js';
 import { ShaderLibrary } from '../../Engine/Gpu/ShaderLibrary.js';
 import { KernelLibrary } from '../../Engine/Gpu/Kernel.js';
 import { ParamsBuffer } from '../../Engine/Gpu/ParamsBuffer.js';
-import { halfFloatBits } from '../../Engine/Gpu/gpuResources.js';
+import { createTexture3D, halfFloatBits } from '../../Engine/Gpu/gpuResources.js';
 import { Logger } from '../../../../Shared/Logging/Logger.js';
 
 export const NEAR_SLICE_METRES = 1;
@@ -35,6 +35,11 @@ export class EngineBench {
 
   setParams(valuesByName) {
     this.#params.set(valuesByName);
+    this.#params.upload();
+  }
+
+  setWindSources(windSources) {
+    this.#params.setWindSources(windSources);
     this.#params.upload();
   }
 
@@ -73,6 +78,10 @@ export class EngineBench {
   close() {
     this.device.destroy();
   }
+}
+
+export function noNoise(device) {
+  return { flow: createTexture3D(device, 'no flow noise', [1, 1, 1], 'rgba16float') };
 }
 
 export function gridParams([gridWidth, gridHeight, gridDepth]) {

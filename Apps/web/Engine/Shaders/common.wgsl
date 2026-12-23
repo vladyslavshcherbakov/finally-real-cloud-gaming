@@ -221,15 +221,19 @@ fn vortexEffect(vortex: VortexParams, gridPoint: vec3f) -> WindEffect {
   let screenAcceleration = (alongTheSpin - outward * VORTEX_INWARD_SHARE_OF_THE_SPIN)
     * eyeWallSpeed * shareOfTheEyeWallSpeed * vortex.strength * VORTEX_SPIN_UP_PER_SECOND;
   let eyeShare = min(1.0, exp(-(radii * radii) / (VORTEX_EYE_SHARE_OF_RADIUS * VORTEX_EYE_SHARE_OF_RADIUS)) * vortex.strength);
-  let accelerationInCells = vec3f(screenAcceleration / vec2f(params.canvasAspect, 1.0) * gridSize().xy, eyeShare * VORTEX_EYE_INTO_SCENE_PUSH);
+  let accelerationInCells = vec3f(screenVectorInCells(screenAcceleration), eyeShare * VORTEX_EYE_INTO_SCENE_PUSH);
   return WindEffect(vec3f(0.0), eyeShare, accelerationInCells, eyeShare);
+}
+
+fn screenVectorInCells(inScreenHeights: vec2f) -> vec2f {
+  return inScreenHeights / vec2f(params.canvasAspect, 1.0) * gridSize().xy;
 }
 
 fn sourcePush(source: WindSourceParams, fromSource: vec2f, motion: f32) -> vec3f {
   let sweepInCells = vec2f(source.velocityU, source.velocityV) * gridSize().xy;
-  let outwardInCells = normalize(vec3f(fromSource / params.canvasAspect * gridSize().xy, 0.0) + vec3f(1e-5));
+  let outwardInCells = normalize(vec3f(screenVectorInCells(fromSource), 0.0) + vec3f(1e-5));
   let outwardPush = source.outwardStrength * (1.0 - motion) * (outwardInCells * OUTWARD_PUSH + vec3f(0.0, 0.0, INTO_SCENE_PUSH));
-  let spreadInCells = sidewaysFromThePath(source, fromSource) / vec2f(params.canvasAspect, 1.0) * gridSize().xy * SIDEWAYS_SPREAD_PUSH * motion;
+  let spreadInCells = screenVectorInCells(sidewaysFromThePath(source, fromSource)) * SIDEWAYS_SPREAD_PUSH * motion;
   return vec3f(sweepInCells * SWEEP_PUSH + spreadInCells, motion * INTO_SCENE_PUSH_WHILE_SWEEPING) + outwardPush;
 }
 
