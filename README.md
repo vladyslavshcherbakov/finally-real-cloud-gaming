@@ -45,6 +45,8 @@ Scripts/test.sh
 
 ## Play with your own photo
 
+The "Load photo" button is hidden. To show it, set `ARE_PHOTO_BUTTONS_SHOWN` to `true` in `Apps/web/App/main.js`.
+
 Tap "Load photo" and pick a photo taken in Portrait mode on an iPhone. The game reads the depth map inside the photo in the browser and covers the photo with fog. Safari opens such photos. The photo stays until the page reloads.
 
 ## Add a scene

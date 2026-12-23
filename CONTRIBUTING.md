@@ -22,6 +22,7 @@ The only platform is the browser. `Apps/web` has one page, `index.html`.
 - `Apps/web/Features/Fog/` is the game screen. `Apps/web/Features/Settings/` is the settings panel.
 - `Apps/web/Features/PhotoScene/` loads a photo with a depth map from the device as the scene. `Shared/Domain/UseCases/PhotoSceneFromPortrait.js` turns the depth map into distances and a scene description, and `FogEngine.photoSceneChosen` shows it.
 - `Apps/web/Features/PhotoProbe/` is a developer tool shown only in a browser on an iPhone. It reports what a photo picked from the phone holds: its container, its auxiliary images such as a depth map, and its EXIF. It decodes the photo and its depth map in the browser and shows both side by side, with the range of the depth values and the XMP that describes the depth map. It shows whether the file has a location, never the location. `Shared/Storage/Mappers/PhotoFileMapper.js` reads the file.
+- The buttons of `PhotoScene` and `PhotoProbe` are hidden. `ARE_PHOTO_BUTTONS_SHOWN` in `Apps/web/App/main.js` shows them again.
 - `Apps/web/Scenes/` holds the photos, the depth maps and `manifest.json`.
 
 Add a solver in these steps:

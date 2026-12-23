@@ -10,13 +10,14 @@ import { Logger } from '../../../Shared/Logging/Logger.js';
 const FRESH_FILES_WORKER_URL = new URL('../freshFilesWorker.js', import.meta.url);
 const SYSTEM_CLOCK = { nowSeconds: () => performance.now() / 1000 };
 const WEBGPU_HINT = 'This game needs a browser with WebGPU: Chrome or Edge 113+, Safari 26+, or Firefox 141+ on Windows.';
+const ARE_PHOTO_BUTTONS_SHOWN = false;
 
 async function start() {
   const logger = new Logger('app');
   const canvas = document.querySelector('canvas');
   const message = document.querySelector('.message');
   registerFreshFilesWorker(logger.forArea('files'));
-  mountPhotoProbeOnIPhone(logger.forArea('photo-probe'));
+  if (ARE_PHOTO_BUTTONS_SHOWN) mountPhotoProbeOnIPhone(logger.forArea('photo-probe'));
   try {
     const graph = await createAppGraph({
       createFrameTarget: (gpuDevice) => new CanvasFrameTarget(gpuDevice, canvas),
@@ -30,7 +31,7 @@ async function start() {
     });
     new FogScreen({ canvas, message, engine: graph.engine, pointerWind: graph.pointerWind, clock: SYSTEM_CLOCK, logger: logger.forArea('screen') }).connect();
     new SettingsPanel({ settings: graph.settings, engine: graph.engine }).mount(document.body);
-    new PhotoSceneLoader({ engine: graph.engine, logger: logger.forArea('photo-scene') }).mount(document.body);
+    if (ARE_PHOTO_BUTTONS_SHOWN) new PhotoSceneLoader({ engine: graph.engine, logger: logger.forArea('photo-scene') }).mount(document.body);
     await graph.engine.start();
     new AnimationFrameLoop((frameTime) => graph.engine.frameRequested(frameTime)).start();
   } catch (error) {
