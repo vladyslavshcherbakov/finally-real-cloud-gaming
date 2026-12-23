@@ -12,39 +12,40 @@ struct CellMotion {
   departureUvw: vec3f,
 }
 
-struct DetailPhaseOffsets {
-  first: vec3f,
-  second: vec3f,
-}
-
 @compute @workgroup_size(WORKGROUP_SIZE_X, WORKGROUP_SIZE_Y, WORKGROUP_SIZE_Z)
 fn main(@builtin(global_invocation_id) cellId: vec3u) {
   if (any(cellId >= vec3u(gridSize()))) { return; }
   let motion = cellMotion(cellId);
+  let carriedFog = textureSampleLevel(fog, clampSampler, motion.departureUvw, 0.0);
+  let carriedFlow = textureSampleLevel(flow, clampSampler, motion.departureUvw, 0.0);
   let windReachHere = textureLoad(windReach, cellId, 0);
   let wind = windEffect(motion.centre);
-  let movedAir = movedAirShare(motion, wind);
-  let density = updatedDensity(vec3i(cellId), motion, movedAir, wind.vortexEyeShare, windReachHere);
-  let phaseOffsets = updatedDetailPhaseOffsets(motion);
-  textureStore(fogOut, cellId, vec4f(max(density, 0.0), phaseOffsets.first));
-  textureStore(flowOut, cellId, vec4f(phaseOffsets.second, movedAir));
+  let movedAir = max(carriedFlow.w * exp(-stepSeconds() / MOVED_AIR_FADE_SECONDS), wind.movedAirShare);
+  let density = updatedDensity(vec3i(cellId), carriedFog.r, motion, movedAir, wind.vortexEyeShare, windReachHere);
+  textureStore(fogOut, cellId, vec4f(max(density, 0.0), updatedDetailPhaseOffset(carriedFog.yzw, motion, 0.0)));
+  textureStore(flowOut, cellId, vec4f(updatedDetailPhaseOffset(carriedFlow.xyz, motion, 0.5), movedAir));
 }
 
 fn cellMotion(cellId: vec3u) -> CellMotion {
   let centre = cellCentre(cellId);
-  let displacement = textureLoad(velocity, cellId, 0).xyz * stepSeconds();
+  let displacement = airVelocity(vec3i(cellId)) * stepSeconds();
   return CellMotion(centre, displacement, (centre - displacement) / gridSize());
 }
 
-fn movedAirShare(motion: CellMotion, wind: WindEffect) -> f32 {
-  let carriedMark = textureSampleLevel(flow, clampSampler, motion.departureUvw, 0.0).w * exp(-stepSeconds() / MOVED_AIR_FADE_SECONDS);
-  return max(carriedMark, wind.movedAirShare);
+fn airVelocity(cell: vec3i) -> vec3f {
+  if (!isSolid(cell)) { return textureLoad(velocity, cell, 0).xyz; }
+  var cellInFront = cell;
+  while (cellInFront.z > 0 && isSolid(cellInFront)) { cellInFront.z--; }
+  return vec3f(textureLoad(velocity, cellInFront, 0).xy, 0.0);
 }
 
-fn updatedDensity(cell: vec3i, motion: CellMotion, movedAir: f32, vortexEyeShare: f32, windReachHere: vec4f) -> f32 {
+fn isSolid(cell: vec3i) -> bool {
+  return textureLoad(solids, cell, 0).r > 0.5;
+}
+
+fn updatedDensity(cell: vec3i, carriedDensity: f32, motion: CellMotion, movedAir: f32, vortexEyeShare: f32, windReachHere: vec4f) -> f32 {
   if (windReachHere.b < 0.5) { return fogJustInFront(cell); }
-  var density = textureLoad(advected, cell, 0).r;
-  density = densityStillInsideTheGrid(density, motion, movedAir);
+  var density = densityStillInsideTheGrid(carriedDensity, motion, movedAir);
   density = densityAfterCreep(density, cell);
   density = densityAfterReturning(density, motion.centre);
   density = densityAfterWakeMixing(density, movedAir, windReachHere, baseFogDensity(motion.centre));
@@ -96,15 +97,11 @@ fn densityAfterVortexEye(density: f32, vortexEyeShare: f32, windReachHere: vec4f
   return density * exp(-VORTEX_EYE_DISSIPATION_PER_SECOND * vortexEyeShare * windReachHere.b * stepSeconds());
 }
 
-fn updatedDetailPhaseOffsets(motion: CellMotion) -> DetailPhaseOffsets {
-  var firstPhaseOffset = textureSampleLevel(fog, clampSampler, motion.departureUvw, 0.0).yzw + motion.displacement;
-  var secondPhaseOffset = textureSampleLevel(flow, clampSampler, motion.departureUvw, 0.0).xyz + motion.displacement;
-  if (phaseRestarted(0.0)) { firstPhaseOffset = vec3f(0.0); }
-  if (phaseRestarted(0.5)) { secondPhaseOffset = vec3f(0.0); }
-  return DetailPhaseOffsets(firstPhaseOffset, secondPhaseOffset);
+fn updatedDetailPhaseOffset(carriedOffset: vec3f, motion: CellMotion, phaseShift: f32) -> vec3f {
+  return select(carriedOffset + motion.displacement, vec3f(0.0), phaseRestarted(phaseShift));
 }
 
-fn phaseRestarted(phaseOffset: f32) -> bool {
+fn phaseRestarted(phaseShift: f32) -> bool {
   let period = params.detailFlowPeriodSeconds;
-  return floor(params.elapsedSeconds / period + phaseOffset) != floor((params.elapsedSeconds - stepSeconds()) / period + phaseOffset);
+  return floor(params.elapsedSeconds / period + phaseShift) != floor((params.elapsedSeconds - stepSeconds()) / period + phaseShift);
 }

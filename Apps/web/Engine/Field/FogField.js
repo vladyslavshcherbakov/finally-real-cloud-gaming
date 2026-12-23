@@ -41,10 +41,6 @@ const FORCES_KERNEL = {
     velocity: 'texture3d', vorticity: 'texture3d', windReach: 'texture3d', flowNoise: 'texture3d', repeatSampler: 'sampler', accelerationOut: VECTOR_OUT,
   },
 };
-const ADVECT_KERNEL = {
-  shader: 'advect',
-  bindings: { velocity: 'texture3d', carried: 'texture3d', clampSampler: 'sampler', advectedOut: VECTOR_OUT },
-};
 const DIVERGENCE_KERNEL = {
   shader: 'divergence',
   bindings: { velocity: 'texture3d', solids: 'texture3d', divergence: 'readWrite:array<f32>' },
@@ -54,7 +50,7 @@ const PROJECT_KERNEL = {
   bindings: { velocity: 'texture3d', pressure: 'read:array<f32>', solids: 'texture3d', velocityOut: VECTOR_OUT },
 };
 const FOG_UPDATE_BINDINGS = {
-  velocity: 'texture3d', fog: 'texture3d', flow: 'texture3d', advected: 'texture3d', windReach: 'texture3d',
+  velocity: 'texture3d', solids: 'texture3d', fog: 'texture3d', flow: 'texture3d', windReach: 'texture3d',
   flowNoise: 'texture3d', clampSampler: 'sampler', repeatSampler: 'sampler', fogOut: VECTOR_OUT, flowOut: VECTOR_OUT,
 };
 const FOG_UPDATE_KERNEL = { shader: 'fog_update', bindings: FOG_UPDATE_BINDINGS };
@@ -64,7 +60,7 @@ const LIGHT_KERNEL = {
 };
 
 export const FOG_FIELD_KERNELS = [
-  SOLIDS_KERNEL, FOG_RESET_KERNEL, FOG_CARRY_OVER_KERNEL, WIND_REACH_KERNEL, VORTICITY_KERNEL, FORCES_KERNEL, ADVECT_KERNEL, DIVERGENCE_KERNEL,
+  SOLIDS_KERNEL, FOG_RESET_KERNEL, FOG_CARRY_OVER_KERNEL, WIND_REACH_KERNEL, VORTICITY_KERNEL, FORCES_KERNEL, DIVERGENCE_KERNEL,
   ...PRESSURE_MULTIGRID_KERNELS, PROJECT_KERNEL, FOG_UPDATE_KERNEL, LIGHT_KERNEL, FIELD_DIAGNOSTICS_KERNEL,
 ];
 
@@ -89,7 +85,6 @@ export class FogField {
     this.velocity = this.velocities[0];
     this.fogTextures = [vectorTexture('fog A'), vectorTexture('fog B')];
     this.flowTextures = [vectorTexture('flow A'), vectorTexture('flow B')];
-    this.advected = vectorTexture('advected');
     this.solids = createTexture3D(device, 'solids', size, SOLIDS_FORMAT);
     this.lightTextures = [vectorTexture('light A'), vectorTexture('light B')];
     this.windReach = vectorTexture('wind reach');
@@ -160,10 +155,6 @@ export class FogField {
     }, this.size);
   }
 
-  advect(pass, velocity, carried, advectedOut) {
-    this.#kernels.kernel(ADVECT_KERNEL).dispatch(pass, { velocity, carried, clampSampler: this.clampSampler, advectedOut }, this.size);
-  }
-
   makeDivergenceFree(pass, velocity, velocityOut) {
     this.#kernels.kernel(DIVERGENCE_KERNEL).dispatch(pass, { velocity, solids: this.solids, divergence: this.divergence }, this.size);
     this.pressureSolver.solve(pass);
@@ -172,10 +163,8 @@ export class FogField {
 
   transportFog(pass) {
     const nextIndex = 1 - this.#fogIndex;
-    this.advect(pass, this.velocity, this.fog, this.advected);
     this.#kernels.kernel(FOG_UPDATE_KERNEL).dispatch(pass, {
-      velocity: this.velocity, fog: this.fog, flow: this.flow, advected: this.advected, windReach: this.windReach,
-      flowNoise: this.#noise.flow,
+      velocity: this.velocity, solids: this.solids, fog: this.fog, flow: this.flow, windReach: this.windReach, flowNoise: this.#noise.flow,
       clampSampler: this.clampSampler, repeatSampler: this.repeatSampler, fogOut: this.fogTextures[nextIndex], flowOut: this.flowTextures[nextIndex],
     }, this.size);
     this.#fogIndex = nextIndex;
@@ -189,7 +178,7 @@ export class FogField {
   }
 
   destroy() {
-    const textures = [...this.velocities, ...this.fogTextures, ...this.flowTextures, this.advected, this.solids, ...this.lightTextures, this.windReach, this.vorticity, this.acceleration];
+    const textures = [...this.velocities, ...this.fogTextures, ...this.flowTextures, this.solids, ...this.lightTextures, this.windReach, this.vorticity, this.acceleration];
     for (const texture of textures) texture.destroy();
     this.pressureSolver.destroy();
     this.diagnostics.destroy();

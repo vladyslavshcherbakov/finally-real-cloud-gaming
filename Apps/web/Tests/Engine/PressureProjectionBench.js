@@ -1,7 +1,6 @@
 import { EngineBench, gridParams, seededRandom, cellPosition, NEAR_SLICE_METRES, FAR_SLICE_METRES, TAN_HALF_FOV_X } from './EngineBench.js';
 import { FogField, FOG_FIELD_KERNELS } from '../../Engine/Field/FogField.js';
 
-const SOLID_BYTES = 4;
 const NEAREST_FLOW_DEPTH_METRES = 15;
 
 export async function projectedAir({ gridSize, solidShare, seed, projections, largestStartSpeed }) {
@@ -9,7 +8,8 @@ export async function projectedAir({ gridSize, solidShare, seed, projections, la
   const field = new FogField(bench.device, bench.kernels, null, gridSize);
   bench.setParams(gridParams(gridSize));
   const random = seededRandom(seed);
-  const solidMask = writeRandomSolids(bench.device, field, gridSize, solidShare, random);
+  const solidMask = Array.from({ length: field.cellCount }, () => random() < solidShare);
+  bench.writeSolids(field.solids, (_, cell) => solidMask[cell]);
   bench.writeVectors(field.velocities[0], () => [...randomVelocity(largestStartSpeed, random), 0]);
   const energyAtStart = airEnergy(await bench.readVectors(field.velocities[0]), solidMask, gridSize);
   bench.submit((pass) => field.pressureSolver.buildLevelSolids(pass, field.solids));
@@ -35,20 +35,6 @@ export async function projectedAir({ gridSize, solidShare, seed, projections, la
     energyAfter,
     nonFiniteCells: reading.brokenVelocityCells + reading.brokenPressureCells,
   };
-}
-
-function writeRandomSolids(device, field, [width, height, depth], solidShare, random) {
-  const texels = new Uint8Array(width * height * depth * SOLID_BYTES);
-  const solidMask = [];
-  for (let cell = 0; cell < width * height * depth; cell++) {
-    const isSolid = random() < solidShare;
-    solidMask.push(isSolid);
-    if (!isSolid) continue;
-    texels[cell * SOLID_BYTES] = 255;
-    texels[cell * SOLID_BYTES + 3] = 255;
-  }
-  device.queue.writeTexture({ texture: field.solids }, texels, { bytesPerRow: width * SOLID_BYTES, rowsPerImage: height }, [width, height, depth]);
-  return solidMask;
 }
 
 function randomVelocity(largestSpeed, random) {

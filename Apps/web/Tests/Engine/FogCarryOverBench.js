@@ -1,4 +1,4 @@
-import { EngineBench, gridParams, noNoise } from './EngineBench.js';
+import { EngineBench, evenBaseFog, gridParams, noNoise } from './EngineBench.js';
 import { FogField, FOG_FIELD_KERNELS } from '../../Engine/Field/FogField.js';
 
 const FULL_FOG = 1;
@@ -12,7 +12,7 @@ export async function fogCarriedOver({ previousGrid, previousCrop, grid, crop, b
   bench.writeVectors(previousField.fog, ([x, y]) => [clearedCellNames.has(String([x, y])) ? 0 : FULL_FOG, ...movedDetail]);
   bench.writeVectors(previousField.flow, () => [...movedDetail, 0]);
   bench.setParams({
-    ...gridParams(grid), baseSmog: baseFog, clumps: 0, heightFalloffMetres: 1, groundNormalY: 1, groundOffsetMetres: -1e6,
+    ...gridParams(grid), ...evenBaseFog(baseFog),
     photoScaleU: crop.scaleU, photoScaleV: crop.scaleV, photoOffsetU: crop.offsetU, photoOffsetV: crop.offsetV,
     previousPhotoScaleU: previousCrop.scaleU, previousPhotoScaleV: previousCrop.scaleV,
     previousPhotoOffsetU: previousCrop.offsetU, previousPhotoOffsetV: previousCrop.offsetV,

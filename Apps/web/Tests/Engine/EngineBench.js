@@ -13,6 +13,7 @@ const VALUES_PER_VECTOR = 4;
 const HALF_FLOAT_BYTES = 2;
 const VECTOR_BYTES = VALUES_PER_VECTOR * HALF_FLOAT_BYTES;
 const COPY_ROW_ALIGNMENT = 256;
+const SOLID_TEXEL = [255, 0, 0, 255];
 
 export class EngineBench {
   #params;
@@ -58,6 +59,15 @@ export class EngineBench {
     this.device.queue.writeTexture({ texture }, halves, { bytesPerRow: width * VECTOR_BYTES, rowsPerImage: height }, [width, height, depth]);
   }
 
+  writeSolids(texture, isSolidAt) {
+    const { width, height, depthOrArrayLayers: depth } = texture;
+    const texels = new Uint8Array(width * height * depth * SOLID_TEXEL.length);
+    for (let cell = 0; cell < width * height * depth; cell++) {
+      if (isSolidAt(cellPosition(cell, texture), cell)) texels.set(SOLID_TEXEL, cell * SOLID_TEXEL.length);
+    }
+    this.device.queue.writeTexture({ texture }, texels, { bytesPerRow: width * SOLID_TEXEL.length, rowsPerImage: height }, [width, height, depth]);
+  }
+
   async readVectors(texture) {
     const { width, height, depthOrArrayLayers: depth } = texture;
     const paddedRowBytes = Math.ceil((width * VECTOR_BYTES) / COPY_ROW_ALIGNMENT) * COPY_ROW_ALIGNMENT;
@@ -90,6 +100,10 @@ export function gridParams([gridWidth, gridHeight, gridDepth]) {
     nearSliceMetres: NEAR_SLICE_METRES, farSliceMetres: FAR_SLICE_METRES, sliceLogRange: Math.log(FAR_SLICE_METRES / NEAR_SLICE_METRES),
     tanHalfFovX: TAN_HALF_FOV_X, tanHalfFovY: (TAN_HALF_FOV_X * gridHeight) / gridWidth,
   };
+}
+
+export function evenBaseFog(density) {
+  return { baseSmog: density, clumps: 0, heightFalloffMetres: 1, groundNormalY: 1, groundOffsetMetres: -1e6 };
 }
 
 export function seededRandom(seed) {
