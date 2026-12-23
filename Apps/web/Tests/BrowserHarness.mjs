@@ -76,6 +76,14 @@ export class EnvironmentPage {
     await this.page.evaluate((count) => window.environment.advance(count), frameCount);
   }
 
+  async requestFramesAtOnce(frameCount) {
+    await this.page.evaluate((count) => window.environment.requestFramesAtOnce(count), frameCount);
+  }
+
+  async framesPerSecond() {
+    return this.page.evaluate(() => window.environment.framesPerSecond);
+  }
+
   async messagesShown() {
     return this.page.evaluate(() => window.environment.messagesShown);
   }

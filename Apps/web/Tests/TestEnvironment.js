@@ -126,12 +126,20 @@ export class TestEnvironment {
     await this.advance(Math.round(seconds / FRAME_SECONDS));
   }
 
+  get framesPerSecond() {
+    return this.#graph.engine.stats.framesPerSecond;
+  }
+
   async advance(frameCount) {
+    for (let frame = 0; frame < frameCount; frame++) await this.requestFramesAtOnce(1);
+  }
+
+  async requestFramesAtOnce(frameCount) {
     for (let frame = 0; frame < frameCount; frame++) {
       this.#clock.advance(FRAME_SECONDS);
       this.#graph.engine.frameRequested(new FrameTime(FRAME_SECONDS));
-      await this.#device.queue.onSubmittedWorkDone();
     }
+    await this.#device.queue.onSubmittedWorkDone();
   }
 
   async capture() {

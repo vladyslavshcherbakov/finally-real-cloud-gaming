@@ -52,6 +52,20 @@ test('loadingMessage_whileTheFogGrows_showsItsProgressAsAPercentage', async () =
   await environment.close();
 });
 
+test('framesPerSecond_whenTheGpuIsStillBusyWithEarlierFrames_countsOnlyTheDrawnFrames', async () => {
+  const environment = await harness.openEnvironment();
+  await environment.advance(1);
+  const framesPerSecondWithEveryFrameDrawn = await environment.framesPerSecond();
+
+  await environment.requestFramesAtOnce(4);
+  await environment.advance(1);
+
+  const framesPerSecondWithSkippedFrames = await environment.framesPerSecond();
+  assert.equal(Math.round(framesPerSecondWithEveryFrameDrawn), 30);
+  assert.ok(framesPerSecondWithSkippedFrames < 29, `frames per second: ${framesPerSecondWithSkippedFrames}`);
+  await environment.close();
+});
+
 test('everySolver_whenTheWindBlows_runsWithoutGpuErrors', async () => {
   const environment = await harness.openEnvironment();
   const problemsBySolver = {};

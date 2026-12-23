@@ -5,12 +5,12 @@ import { ENGINE_PHASES, enginePhaseUpdate } from './EnginePhase.js';
 import { EngineStats } from './EngineStats.js';
 import { SceneTextures } from './Scene/SceneTextures.js';
 import { SOLVERS, solverClass } from './Solvers.js';
+import { FramePace } from '../../../Shared/Domain/Entities/FramePace.js';
 import { QUALITY_PRESETS, gridSize } from '../../../Shared/Domain/Entities/QualityPreset.js';
 import { chooseNextScene } from '../../../Shared/Domain/UseCases/ChooseNextScene.js';
 import { simulationParams } from './SimulationParams.js';
 
 const MOST_FRAMES_IN_FLIGHT = 2;
-const FRAME_TIME_SMOOTHING = 0.05;
 
 export class FogEngine {
   #device;
@@ -35,7 +35,7 @@ export class FogEngine {
   #elapsedSeconds = 0;
   #frameIndex = 0;
   #framesInFlight = 0;
-  #averageFrameSeconds = null;
+  #framePace = new FramePace();
   #windSourceCount = 0;
   #vortexCount = 0;
   #probedUv = null;
@@ -67,7 +67,7 @@ export class FogEngine {
   get stats() {
     return new EngineStats({
       phase: this.#phase,
-      framesPerSecond: this.#averageFrameSeconds ? 1 / this.#averageFrameSeconds : 0,
+      framesPerSecond: this.#framePace.framesPerSecond,
       preset: this.#settings.values.quality,
       gridSize: this.#simulation?.field.size ?? null,
       particleCount: this.#simulation?.solver.particleCount ?? 0,
@@ -145,11 +145,13 @@ export class FogEngine {
   }
 
   frameRequested(frameTime) {
-    this.#averageFrameSeconds = this.#averageFrameSeconds === null
-      ? frameTime.realSeconds
-      : this.#averageFrameSeconds + (frameTime.realSeconds - this.#averageFrameSeconds) * FRAME_TIME_SMOOTHING;
     if (this.#phase !== ENGINE_PHASES.running) return;
+    this.#framePace.frameRequested(frameTime);
     if (this.#framesInFlight >= MOST_FRAMES_IN_FLIGHT) return;
+    this.#drawFrame(this.#framePace.frameDrawn());
+  }
+
+  #drawFrame(frameTime) {
     if (this.#frameTarget.resizeToDisplaySize()) this.#rebuildGrid(`canvas resized to ${this.#frameTarget.width}×${this.#frameTarget.height}`);
     this.#elapsedSeconds += frameTime.simulationSeconds;
     this.#simulation.advance(frameTime.simulationSeconds);
