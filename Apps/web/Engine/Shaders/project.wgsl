@@ -1,5 +1,5 @@
 fn pressureAt(cell: vec3i, ownPressure: f32) -> f32 {
-  if (!isInsideGrid(cell)) { return 0.0; }
+  if (!isInsideGrid(cell)) { return -ownPressure; }
   if (textureLoad(solids, cell, 0).r > 0.5) { return ownPressure; }
   return pressure[cellIndex(cell)];
 }

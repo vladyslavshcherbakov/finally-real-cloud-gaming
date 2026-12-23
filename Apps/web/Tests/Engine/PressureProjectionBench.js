@@ -37,6 +37,21 @@ export async function projectedAir({ gridSize, solidShare, seed, projections, la
   };
 }
 
+export async function projectedGust({ gridSize, velocity }) {
+  const bench = await EngineBench.open(FOG_FIELD_KERNELS);
+  const field = new FogField(bench.device, bench.kernels, null, gridSize);
+  bench.setParams(gridParams(gridSize));
+  bench.writeVectors(field.velocities[0], () => [...velocity, 0]);
+  bench.submit((pass) => {
+    field.pressureSolver.buildLevelSolids(pass, field.solids);
+    field.makeDivergenceFree(pass, field.velocities[0], field.velocities[1]);
+  });
+  const velocities = await bench.readVectors(field.velocities[1]);
+  field.destroy();
+  bench.close();
+  return velocities;
+}
+
 function randomVelocity(largestSpeed, random) {
   return [0, 1, 2].map(() => (random() * 2 - 1) * largestSpeed / Math.sqrt(3));
 }

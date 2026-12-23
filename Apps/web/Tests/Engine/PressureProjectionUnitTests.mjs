@@ -18,6 +18,20 @@ after(async () => {
   await harness.stop();
 });
 
+test('gustAcrossTheScreen_atTheEdgeItReaches_keepsItsSpeed', async () => {
+  const { page, pageErrors } = await harness.openModulePage();
+
+  const velocities = await page.evaluate(async (benchArguments) => {
+    const { projectedGust } = await import('/Apps/web/Tests/Engine/PressureProjectionBench.js');
+    return projectedGust(benchArguments);
+  }, { gridSize: [16, 8, 4], velocity: [20, 0, 0] });
+
+  const middleRow = Array.from({ length: 16 }, (_, x) => velocities[4 * 16 + x][0].toFixed(1));
+  assert.deepEqual(middleRow, Array(16).fill('20.0'));
+  assert.deepEqual(pageErrors, []);
+  await page.close();
+});
+
 for (const gridSize of GRID_SIZES) {
   test(`pressureProjection_whenRepeatedOnRandomAirAmongSolidsOnA${gridSize.join('x')}Grid_neverAddsEnergyToTheAir`, async () => {
     const { page, pageErrors } = await harness.openModulePage();

@@ -14,7 +14,7 @@ fn main(@builtin(global_invocation_id) cellId: vec3u) {
 
 fn faceFlux(cell: vec3i, neighbour: vec3i, ownVelocity: vec3f, axis: i32) -> f32 {
   let ownFlux = ownVelocity[axis] * depthCubed(cell);
-  if (!isInsideGrid(neighbour)) { return 0.5 * ownFlux; }
+  if (!isInsideGrid(neighbour)) { return ownFlux; }
   if (textureLoad(solids, neighbour, 0).r > 0.5) { return 0.0; }
   return 0.5 * (ownFlux + finiteOrZero(textureLoad(velocity, neighbour, 0).xyz)[axis] * depthCubed(neighbour));
 }

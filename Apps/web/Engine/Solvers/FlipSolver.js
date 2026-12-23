@@ -3,8 +3,8 @@ import { LINEAR_WORKGROUP } from '../Gpu/Kernel.js';
 import { ParticleBuffer, particleKernels } from './ParticleBuffer.js';
 
 const MOST_PARTICLES = 3_000_000;
-const FLIP_RATIO = 0.8;
-const RESPAWN_FRACTION_PER_STEP = 0.004;
+const GRID_VELOCITY_TAKEN_UP_PER_SECOND = 13.4;
+const RESPAWNS_PER_PARTICLE_PER_SECOND = 0.24;
 const SUMS_PER_CELL_BYTES = 16;
 
 const VEC4S_PER_PARTICLE = 2;
@@ -32,7 +32,7 @@ const GRID_TO_PARTICLES_KERNEL = {
 export class FlipSolver {
   static id = 'flip';
   static label = 'FLIP particles';
-  static description = 'Particles carry velocity between steps (80% FLIP, 20% PIC), the grid does the pressure.';
+  static description = 'Particles carry velocity between steps (80% FLIP, 20% PIC at 60 steps per second), the grid does the pressure.';
   static kernels = [...Object.values(particleKernels(VEC4S_PER_PARTICLE)), PARTICLES_TO_GRID_KERNEL, GRID_UPDATE_KERNEL, GRID_TO_PARTICLES_KERNEL];
 
   #kernels;
@@ -60,8 +60,11 @@ export class FlipSolver {
     return this.#particles.count;
   }
 
-  solverParams() {
-    return { flipRatio: FLIP_RATIO, respawnFractionPerStep: RESPAWN_FRACTION_PER_STEP };
+  solverParams({ simulationSeconds }) {
+    return {
+      flipRatio: Math.exp(-GRID_VELOCITY_TAKEN_UP_PER_SECOND * simulationSeconds),
+      respawnFractionPerStep: 1 - Math.exp(-RESPAWNS_PER_PARTICLE_PER_SECOND * simulationSeconds),
+    };
   }
 
   reset() {

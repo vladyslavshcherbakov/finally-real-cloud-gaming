@@ -1,0 +1,102 @@
+import { EngineBench, noNoise } from './EngineBench.js';
+import { FogSimulation } from '../../Engine/FogSimulation.js';
+import { FOG_FIELD_KERNELS } from '../../Engine/Field/FogField.js';
+import { simulationParams } from '../../Engine/SimulationParams.js';
+import { solverClass, SOLVER_IDS } from '../../Engine/Solvers.js';
+import { SceneDescription } from '../../../../Shared/Domain/Entities/SceneDescription.js';
+import { defaultSettings } from '../../../../Shared/Domain/Entities/Settings.js';
+import { QUALITY_PRESETS } from '../../../../Shared/Domain/Entities/QualityPreset.js';
+import { FrameTime } from '../../../../Shared/Domain/Entities/FrameTime.js';
+
+const FOG_REACH_METRES = 350;
+const NEAREST_DEPTH_METRES = 1;
+const FARTHEST_DEPTH_METRES = 1000;
+const LARGEST_DEPTH_CODE = 255;
+const EVEN_FOG = { quality: 'low', clumps: 0, heightFalloff: 1e6 };
+
+export async function simulatedFog({ solverId, gridSize, settings = {}, surfaceMetres = FARTHEST_DEPTH_METRES, script }) {
+  const simulationRun = await SimulationRun.start({ solverId, gridSize, settings: { ...defaultSettings(SOLVER_IDS), ...EVEN_FOG, ...settings }, surfaceMetres });
+  for (const { seconds, stepsPerSecond, windSources = [] } of script) simulationRun.blow({ seconds, stepsPerSecond, windSources });
+  return simulationRun.finish();
+}
+
+class SimulationRun {
+  #bench;
+  #simulation;
+  #sceneDepth;
+  #scene;
+  #settings;
+  #gridSize;
+  #elapsedSeconds = 0;
+  #frameIndex = 0;
+
+  constructor({ bench, simulation, sceneDepth, scene, settings, gridSize }) {
+    this.#bench = bench;
+    this.#simulation = simulation;
+    this.#sceneDepth = sceneDepth;
+    this.#scene = scene;
+    this.#settings = settings;
+    this.#gridSize = gridSize;
+  }
+
+  static async start({ solverId, gridSize, settings, surfaceMetres }) {
+    const Solver = solverClass(solverId);
+    const bench = await EngineBench.open([...FOG_FIELD_KERNELS, ...Solver.kernels]);
+    const simulation = new FogSimulation({
+      device: bench.device, kernels: bench.kernels, noise: noNoise(bench.device), gridSize, Solver, quality: QUALITY_PRESETS[settings.quality],
+    });
+    const simulationRun = new SimulationRun({ bench, simulation, sceneDepth: evenSurface(bench.device, surfaceMetres), scene: openScene(gridSize), settings, gridSize });
+    simulationRun.#writeParams(new FrameTime(0), []);
+    simulation.prepare(simulationRun.#sceneDepth);
+    return simulationRun;
+  }
+
+  blow({ seconds, stepsPerSecond, windSources }) {
+    const frameTime = new FrameTime(1 / stepsPerSecond);
+    for (let step = 0; step < Math.round(seconds * stepsPerSecond); step++) {
+      this.#elapsedSeconds += frameTime.simulationSeconds;
+      this.#frameIndex++;
+      this.#simulation.advance(frameTime.simulationSeconds);
+      this.#writeParams(frameTime, windSources);
+      this.#bench.submit((pass) => this.#simulation.encodeStep(pass, this.#sceneDepth, this.#frameIndex));
+    }
+  }
+
+  async finish() {
+    const { field } = this.#simulation;
+    const velocities = (await this.#bench.readVectors(field.velocity)).map(([x, y, z]) => [x, y, z]);
+    const densities = (await this.#bench.readVectors(field.fog)).map(([density]) => density);
+    this.#simulation.destroy();
+    this.#bench.close();
+    return { velocities, densities };
+  }
+
+  #writeParams(frameTime, windSources) {
+    const { field, solver, secondsSinceLight } = this.#simulation;
+    this.#bench.setParams({
+      ...simulationParams({
+        settings: this.#settings, scene: this.#scene, gridSize: field.size, cellCount: field.cellCount, canvasAspect: field.size[0] / field.size[1],
+        elapsedSeconds: this.#elapsedSeconds, frameIndex: this.#frameIndex, stepSeconds: frameTime.simulationSeconds, secondsSinceLight,
+      }),
+      ...solver.solverParams(frameTime),
+    });
+    this.#bench.setWindSources(windSources);
+  }
+}
+
+function openScene([width, height]) {
+  return {
+    description: new SceneDescription({
+      id: 'open', width, height, fovYDegrees: 60, depthNearMetres: NEAREST_DEPTH_METRES, depthFarMetres: FARTHEST_DEPTH_METRES,
+      groundNormal: [0, 1, 0], groundOffsetMetres: FARTHEST_DEPTH_METRES, sunDirection: [0, 1, 0],
+    }),
+    measurements: { fogReachMetres: FOG_REACH_METRES, sunColor: [1, 1, 1], skyColor: [1, 1, 1], groundColor: [1, 1, 1] },
+  };
+}
+
+function evenSurface(device, metres) {
+  const depthCode = Math.round(LARGEST_DEPTH_CODE * Math.log(metres / NEAREST_DEPTH_METRES) / Math.log(FARTHEST_DEPTH_METRES / NEAREST_DEPTH_METRES));
+  const sceneDepth = device.createTexture({ label: 'even surface', size: [1, 1], format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+  device.queue.writeTexture({ texture: sceneDepth }, Uint8Array.of(depthCode), { bytesPerRow: 1 }, [1, 1]);
+  return sceneDepth;
+}
