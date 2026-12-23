@@ -4,6 +4,7 @@ export const PARAM_FIELDS = [
   'nearSliceMetres', 'farSliceMetres', 'sliceLogRange', 'solidThicknessFactor',
   'tanHalfFovX', 'tanHalfFovY', 'depthCodecNearMetres', 'depthCodecLogRange',
   'photoScaleU', 'photoScaleV', 'photoOffsetU', 'photoOffsetV',
+  'previousPhotoScaleU', 'previousPhotoScaleV', 'previousPhotoOffsetU', 'previousPhotoOffsetV',
   'groundNormalX', 'groundNormalY', 'groundNormalZ', 'groundOffsetMetres',
   'sunDirectionX', 'sunDirectionY', 'sunDirectionZ', 'sunIntensity',
   'sunColorR', 'sunColorG', 'sunColorB', 'ambientIntensity',

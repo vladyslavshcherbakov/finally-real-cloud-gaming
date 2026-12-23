@@ -22,6 +22,7 @@ export class FieldDiagnostics {
   #stats;
   #readback;
   #isReading = false;
+  #measuredColumnCount = 0;
 
   constructor(device, kernels) {
     this.#device = device;
@@ -44,6 +45,7 @@ export class FieldDiagnostics {
       startingWords[HAS_PROBE] = 1;
     }
     this.#device.queue.writeBuffer(this.#stats, 0, startingWords);
+    this.#measuredColumnCount = field.columnCount;
     this.#kernels.kernel(FIELD_DIAGNOSTICS_KERNEL).dispatch(pass, {
       velocity: field.velocity, velocityA: field.velocities[0], velocityB: field.velocities[1], velocityC: field.velocities[2], fog: field.fog, acceleration: field.acceleration, vorticity: field.vorticity,
       pressure: field.pressure, divergence: field.divergence, stats: this.#stats,
@@ -61,7 +63,7 @@ export class FieldDiagnostics {
       await this.#readback.mapAsync(GPUMapMode.READ);
       const words = new Uint32Array(this.#readback.getMappedRange().slice(0, STAT_COUNT * 4));
       this.#readback.unmap();
-      return fieldStats(words);
+      return fieldStats(words, this.#measuredColumnCount);
     } finally {
       this.#isReading = false;
     }
@@ -73,14 +75,14 @@ export class FieldDiagnostics {
   }
 }
 
-function fieldStats(words) {
+function fieldStats(words, columnCount) {
   const floats = new Float32Array(words.buffer);
   return {
     nearSpeedMax: floats[0],
     farSpeedMax: floats[1],
     brokenVelocityCells: words[2],
-    nearFog: words[3] / FOG_SUM_UNITS_PER_BASE_FOG,
-    farFog: words[4] / FOG_SUM_UNITS_PER_BASE_FOG,
+    nearFogPerColumn: words[3] / FOG_SUM_UNITS_PER_BASE_FOG / columnCount,
+    farFogPerColumn: words[4] / FOG_SUM_UNITS_PER_BASE_FOG / columnCount,
     brokenFogCells: words[5],
     accelerationMax: floats[6],
     vorticityMax: floats[7],

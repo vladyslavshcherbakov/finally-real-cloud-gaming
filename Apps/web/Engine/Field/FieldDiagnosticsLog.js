@@ -36,7 +36,7 @@ export class FieldDiagnosticsLog {
       this.#logger.info(`field reading at ${secondsSinceFogReset} s not read: ${readError.message}`);
       return;
     }
-    this.#fogAtFirstReading ??= { near: reading.nearFog, far: reading.farFog };
+    this.#fogAtFirstReading ??= { near: reading.nearFogPerColumn, far: reading.farFogPerColumn };
     this.#logger.info(this.#readingLine(reading, secondsSinceFogReset, simulationContext));
     if (reading.probe !== null) this.#logger.info(clearingLine(reading.probe, secondsSinceFogReset, simulationContext.gridSize));
     const nonFiniteCells = reading.brokenVelocityCells + reading.brokenFogCells + reading.brokenPressureCells;
@@ -49,8 +49,8 @@ export class FieldDiagnosticsLog {
     return `field at ${secondsSinceFogReset} s after fog reset: ${solverId} ${preset} ${gridSize.join('×')},`
       + ` ${Math.round(framesPerSecond)} fps, ${windSourceCount} wind sources`
       + ` | fastest air near ${threeSignificantDigits(reading.nearSpeedMax)} far ${threeSignificantDigits(reading.farSpeedMax)} cells/s`
-      + ` | fog near ${percentOfFirstReading(reading.nearFog, this.#fogAtFirstReading.near)}`
-      + ` far ${percentOfFirstReading(reading.farFog, this.#fogAtFirstReading.far)} of the first reading`
+      + ` | fog near ${percentOfFirstReading(reading.nearFogPerColumn, this.#fogAtFirstReading.near)}`
+      + ` far ${percentOfFirstReading(reading.farFogPerColumn, this.#fogAtFirstReading.far)} of the first reading`
       + ` | cells not finite: velocity at any step ${reading.brokenVelocityCells} fog ${reading.brokenFogCells} pressure ${reading.brokenPressureCells}`
       + ` | largest acceleration ${threeSignificantDigits(reading.accelerationMax)} vorticity ${threeSignificantDigits(reading.vorticityMax)}`
       + ` pressure ${threeSignificantDigits(reading.pressureMax)} divergence ${threeSignificantDigits(reading.divergenceMax)}`;

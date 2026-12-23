@@ -13,7 +13,7 @@ after(async () => {
   await harness.stop();
 });
 
-test('gpuMemory_afterSwitchingEverySolverTheQualityAndTheScene_returnsToWhereItStarted', async () => {
+test('gpuMemory_afterChangingEverySolverTheQualityTheCanvasSizeAndTheScene_returnsToWhereItStarted', async () => {
   const environment = await harness.openEnvironment({ solver: SOLVER_IDS[0], quality: 'low' });
   await environment.advance(2);
   const memoryAtStart = await environment.liveGpuMemory();
@@ -25,6 +25,10 @@ test('gpuMemory_afterSwitchingEverySolverTheQualityAndTheScene_returnsToWhereItS
   await environment.changeSetting('quality', 'medium');
   await environment.advance(1);
   await environment.changeSetting('quality', 'low');
+  await environment.resizeCanvas({ width: 200, height: 320 });
+  await environment.advance(1);
+  await environment.resizeCanvas({ width: 320, height: 200 });
+  await environment.advance(1);
   await environment.showNextScene();
   await environment.advance(2);
 

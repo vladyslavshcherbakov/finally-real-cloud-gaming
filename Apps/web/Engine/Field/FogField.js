@@ -16,6 +16,13 @@ const FOG_RESET_KERNEL = {
     flowNoise: 'texture3d', repeatSampler: 'sampler', fogOut: VECTOR_OUT, flowOut: VECTOR_OUT,
   },
 };
+const FOG_CARRY_OVER_KERNEL = {
+  shader: 'fog_carry_over',
+  bindings: {
+    previousFog: 'texture3d', previousFlow: 'texture3d', flowNoise: 'texture3d', clampSampler: 'sampler', repeatSampler: 'sampler',
+    fogOut: VECTOR_OUT, flowOut: VECTOR_OUT,
+  },
+};
 const VORTICITY_KERNEL = {
   shader: 'vorticity',
   bindings: { velocity: 'texture3d', vorticityOut: VECTOR_OUT },
@@ -57,8 +64,8 @@ const LIGHT_KERNEL = {
 };
 
 export const FOG_FIELD_KERNELS = [
-  SOLIDS_KERNEL, FOG_RESET_KERNEL, WIND_REACH_KERNEL, VORTICITY_KERNEL, FORCES_KERNEL, ADVECT_KERNEL, DIVERGENCE_KERNEL, ...PRESSURE_MULTIGRID_KERNELS,
-  PROJECT_KERNEL, FOG_UPDATE_KERNEL, LIGHT_KERNEL, FIELD_DIAGNOSTICS_KERNEL,
+  SOLIDS_KERNEL, FOG_RESET_KERNEL, FOG_CARRY_OVER_KERNEL, WIND_REACH_KERNEL, VORTICITY_KERNEL, FORCES_KERNEL, ADVECT_KERNEL, DIVERGENCE_KERNEL,
+  ...PRESSURE_MULTIGRID_KERNELS, PROJECT_KERNEL, FOG_UPDATE_KERNEL, LIGHT_KERNEL, FIELD_DIAGNOSTICS_KERNEL,
 ];
 
 export const FOG_FIELD_SHADERS = [...new Set(FOG_FIELD_KERNELS.map((spec) => spec.shader))];
@@ -129,6 +136,14 @@ export class FogField {
       flowNoise: this.#noise.flow, repeatSampler: this.repeatSampler, fogOut: this.fogTextures[0], flowOut: this.flowTextures[0],
     }, this.size);
     this.measureWindReach(pass, sceneDepth);
+  }
+
+  carryFogOver(pass, previousField) {
+    this.#fogIndex = 0;
+    this.#kernels.kernel(FOG_CARRY_OVER_KERNEL).dispatch(pass, {
+      previousFog: previousField.fog, previousFlow: previousField.flow, flowNoise: this.#noise.flow,
+      clampSampler: this.clampSampler, repeatSampler: this.repeatSampler, fogOut: this.fogTextures[0], flowOut: this.flowTextures[0],
+    }, this.size);
   }
 
   measureWindReach(pass, sceneDepth) {

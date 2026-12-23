@@ -96,6 +96,10 @@ export class EnvironmentPage {
     await this.page.evaluate(([settingKey, settingValue]) => window.environment.changeSetting(settingKey, settingValue), [key, value]);
   }
 
+  async resizeCanvas({ width, height }) {
+    await this.page.evaluate((size) => window.environment.resizeCanvas(size.width, size.height), { width, height });
+  }
+
   async liveGpuMemory() {
     return this.page.evaluate(() => ({ bytes: window.gpuAllocations.liveBytes, objects: window.gpuAllocations.liveObjectCount }));
   }

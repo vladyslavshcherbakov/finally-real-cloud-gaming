@@ -7,6 +7,7 @@
 - Every part of the view starts behind the same amount of fog, whether its surface is a near railing or the sky. The "Thickness" setting sets that amount.
 - The fog stands still until the player blows. The "Turbulence" setting makes it swirl, and it is off by default. Fog nearer than 15 m swirls across the screen no faster than fog at 15 m, so the air right in front of the viewer stays calm.
 - The "Drift" setting adds a steady wind, and it is off by default.
+- When the phone turns or the window changes its size, the fog stays where it was on the photo, and the cleared parts stay clear. A part of the photo that comes into view only then opens behind fog that nobody has blown away yet. The air stops.
 
 ## Wind
 

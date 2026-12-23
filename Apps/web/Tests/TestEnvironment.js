@@ -122,6 +122,10 @@ export class TestEnvironment {
     this.#graph.settings.change(key, value);
   }
 
+  resizeCanvas(width, height) {
+    this.#frameTarget.displayResized(width, height);
+  }
+
   async advanceSeconds(seconds) {
     await this.advance(Math.round(seconds / FRAME_SECONDS));
   }

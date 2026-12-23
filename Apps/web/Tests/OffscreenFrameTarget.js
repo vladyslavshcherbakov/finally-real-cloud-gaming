@@ -34,23 +34,33 @@ export class CapturedFrame {
 
 export class OffscreenFrameTarget {
   #device;
-  #texture;
+  #texture = null;
+  #displaySize;
 
   constructor(gpuDevice, width, height) {
     this.#device = gpuDevice.device;
     this.format = 'rgba8unorm';
+    this.displayResized(width, height);
+    this.resizeToDisplaySize();
+  }
+
+  displayResized(width, height) {
+    this.#displaySize = { width, height };
+  }
+
+  resizeToDisplaySize() {
+    const { width, height } = this.#displaySize;
+    if (width === this.width && height === this.height) return false;
     this.width = width;
     this.height = height;
+    this.#texture?.destroy();
     this.#texture = this.#device.createTexture({
       label: 'offscreen frame',
       size: [width, height],
       format: this.format,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     });
-  }
-
-  resizeToDisplaySize() {
-    return false;
+    return true;
   }
 
   currentView() {

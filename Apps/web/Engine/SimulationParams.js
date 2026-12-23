@@ -18,6 +18,14 @@ export function simulationParams({ settings, scene, gridSize, cellCount, canvasA
   };
 }
 
+export function previousViewParams(scene, previousCanvasAspect) {
+  const fit = photoFit(scene, previousCanvasAspect);
+  return {
+    previousPhotoScaleU: fit.photoScaleU, previousPhotoScaleV: fit.photoScaleV,
+    previousPhotoOffsetU: fit.photoOffsetU, previousPhotoOffsetV: fit.photoOffsetV,
+  };
+}
+
 function timeParams(elapsedSeconds, frameIndex, stepSeconds) {
   return { elapsedSeconds, frameIndex, stepSeconds };
 }
@@ -33,7 +41,7 @@ function gridParams([gridWidth, gridHeight, gridDepth], cellCount, scene) {
 
 function viewParams(scene, canvasAspect) {
   const description = scene.description;
-  const fit = coverFit({ canvasAspect, photoAspect: description.aspect, photoFovYDegrees: description.fovYDegrees });
+  const fit = photoFit(scene, canvasAspect);
   const [groundNormalX, groundNormalY, groundNormalZ] = description.groundNormal;
   return {
     canvasAspect, tanHalfFovX: fit.tanHalfFovX, tanHalfFovY: fit.tanHalfFovY,
@@ -41,6 +49,10 @@ function viewParams(scene, canvasAspect) {
     depthCodecNearMetres: description.depthNearMetres, depthCodecLogRange: Math.log(description.depthFarMetres / description.depthNearMetres),
     groundNormalX, groundNormalY, groundNormalZ, groundOffsetMetres: description.groundOffsetMetres,
   };
+}
+
+function photoFit({ description }, canvasAspect) {
+  return coverFit({ canvasAspect, photoAspect: description.aspect, photoFovYDegrees: description.fovYDegrees });
 }
 
 function lightParams(settings, scene, secondsSinceLight) {

@@ -47,6 +47,24 @@ test('fog_afterTheWindStops_staysOffTheClearedPath', async () => {
   await environment.close();
 });
 
+test('clearedPath_whenTheCanvasBecomesSmaller_staysClear', async () => {
+  const environment = await harness.openEnvironment({ fogThickness: 2 });
+  await environment.advance(3);
+  const differenceBeforeTheSweep = await environment.differenceFromPhoto(SWEEP_BAND);
+  await environment.dragMouse(SWEEP);
+  const differenceAfterTheSweep = await environment.differenceFromPhoto(SWEEP_BAND);
+
+  await environment.resizeCanvas({ width: 256, height: 160 });
+  await environment.advance(1);
+
+  const differenceAfterTheResize = await environment.differenceFromPhoto(SWEEP_BAND);
+  const halfWayBackToTheStart = (differenceBeforeTheSweep + differenceAfterTheSweep) / 2;
+  assert.ok(differenceAfterTheResize < halfWayBackToTheStart,
+    `difference along the path: before the sweep ${differenceBeforeTheSweep}, after it ${differenceAfterTheSweep}, on the smaller canvas ${differenceAfterTheResize}`);
+  assert.deepEqual(await environment.problems(), []);
+  await environment.close();
+});
+
 test('fog_withAReturnSpeed_closesTheClearedPathAfterTheWindStops', async () => {
   const environment = await harness.openEnvironment({ returnRate: 0.5, fogThickness: 2 });
   await environment.advance(3);

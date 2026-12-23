@@ -29,12 +29,11 @@ export class FogSimulation {
   }
 
   prepare(sceneDepth) {
-    this.#submitComputeWork('prepare grid', (pass) => {
-      this.#field.buildSolids(pass, sceneDepth);
-      this.#field.resetFog(pass, sceneDepth);
-      this.#field.computeLight(pass);
-    });
-    this.#secondsSinceLight = 0;
+    this.#prepareGrid(sceneDepth, (pass) => this.#field.resetFog(pass, sceneDepth));
+  }
+
+  prepareWithFogOf(previousSimulation, sceneDepth) {
+    this.#prepareGrid(sceneDepth, (pass) => this.#field.carryFogOver(pass, previousSimulation.field));
   }
 
   replaceSolver(Solver, quality, sceneDepth) {
@@ -68,6 +67,15 @@ export class FogSimulation {
     this.#solver.destroy();
     this.#field.destroy();
     this.#kernels.forgetBindGroups();
+  }
+
+  #prepareGrid(sceneDepth, fillWithFog) {
+    this.#submitComputeWork('prepare grid', (pass) => {
+      this.#field.buildSolids(pass, sceneDepth);
+      fillWithFog(pass);
+      this.#field.computeLight(pass);
+    });
+    this.#secondsSinceLight = 0;
   }
 
   #createdSolver(Solver, quality) {

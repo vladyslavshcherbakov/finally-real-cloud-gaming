@@ -8,9 +8,10 @@ import { SOLVERS, solverClass } from './Solvers.js';
 import { FramePace } from '../../../Shared/Domain/Entities/FramePace.js';
 import { QUALITY_PRESETS, gridSize } from '../../../Shared/Domain/Entities/QualityPreset.js';
 import { chooseNextScene } from '../../../Shared/Domain/UseCases/ChooseNextScene.js';
-import { simulationParams } from './SimulationParams.js';
+import { simulationParams, previousViewParams } from './SimulationParams.js';
 
 const MOST_FRAMES_IN_FLIGHT = 2;
+const NO_TIME = { realSeconds: 0, simulationSeconds: 0 };
 
 export class FogEngine {
   #device;
@@ -152,7 +153,8 @@ export class FogEngine {
   }
 
   #drawFrame(frameTime) {
-    if (this.#frameTarget.resizeToDisplaySize()) this.#rebuildGrid(`canvas resized to ${this.#frameTarget.width}×${this.#frameTarget.height}`);
+    const previousCanvasAspect = this.#canvasAspect;
+    if (this.#frameTarget.resizeToDisplaySize()) this.#rebuildGridKeepingTheFog(previousCanvasAspect);
     this.#elapsedSeconds += frameTime.simulationSeconds;
     this.#simulation.advance(frameTime.simulationSeconds);
     this.#diagnosticsLog.advance(frameTime.simulationSeconds);
@@ -182,22 +184,42 @@ export class FogEngine {
     settingsThatRebuild[key]?.();
   }
 
+  get #canvasAspect() {
+    return this.#frameTarget.width / this.#frameTarget.height;
+  }
+
   #rebuildGrid(reason) {
     this.#frameTarget.resizeToDisplaySize();
-    const preset = this.#settings.values.quality;
-    const quality = QUALITY_PRESETS[preset];
-    const size = gridSize(preset, this.#frameTarget.width / this.#frameTarget.height);
     this.#simulation?.destroy();
-    this.#renderer.forgetBindGroups();
-    this.#simulation = new FogSimulation({
-      device: this.#device, kernels: this.#kernels, noise: this.#noise, gridSize: size,
-      Solver: solverClass(this.#settings.values.solver), quality,
-    });
-    this.#renderer.resizeFogLayer(...fogLayerSize(this.#frameTarget.width, this.#frameTarget.height, quality));
-    this.#diagnosticsLog.fogWasReset();
-    this.#writeParams({ realSeconds: 0, simulationSeconds: 0 });
+    this.#simulation = this.#simulationForTheCanvas();
+    this.#writeParams(NO_TIME);
     this.#simulation.prepare(this.#scene.depthCodes);
-    this.#logger.info(`grid rebuilt at ${preset} ${size.join('×')}: ${reason}`);
+    this.#diagnosticsLog.fogWasReset();
+    this.#logger.info(`${this.#gridDescription} built with new fog: ${reason}`);
+  }
+
+  #rebuildGridKeepingTheFog(previousCanvasAspect) {
+    const previousSimulation = this.#simulation;
+    this.#simulation = this.#simulationForTheCanvas();
+    this.#params.set(previousViewParams(this.#scene, previousCanvasAspect));
+    this.#writeParams(NO_TIME);
+    this.#simulation.prepareWithFogOf(previousSimulation, this.#scene.depthCodes);
+    previousSimulation.destroy();
+    this.#logger.info(`${this.#gridDescription} built with the fog of the last grid: canvas resized to ${this.#frameTarget.width}×${this.#frameTarget.height}`);
+  }
+
+  #simulationForTheCanvas() {
+    const { quality: preset, solver } = this.#settings.values;
+    const quality = QUALITY_PRESETS[preset];
+    this.#renderer.forgetBindGroups();
+    this.#renderer.resizeFogLayer(...fogLayerSize(this.#frameTarget.width, this.#frameTarget.height, quality));
+    return new FogSimulation({
+      device: this.#device, kernels: this.#kernels, noise: this.#noise, gridSize: gridSize(preset, this.#canvasAspect), Solver: solverClass(solver), quality,
+    });
+  }
+
+  get #gridDescription() {
+    return `${this.#settings.values.quality} grid ${this.#simulation.field.size.join('×')}`;
   }
 
   async #replaceSolver(reason) {
@@ -217,7 +239,7 @@ export class FogEngine {
     this.#params.set({
       ...simulationParams({
         settings, scene: this.#scene, gridSize: this.#simulation.field.size, cellCount: this.#simulation.field.cellCount,
-        canvasAspect: this.#frameTarget.width / this.#frameTarget.height,
+        canvasAspect: this.#canvasAspect,
         elapsedSeconds: this.#elapsedSeconds, frameIndex: this.#frameIndex, stepSeconds: frameTime.simulationSeconds,
         secondsSinceLight: this.#simulation.secondsSinceLight,
       }),
