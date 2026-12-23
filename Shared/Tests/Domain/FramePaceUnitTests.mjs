@@ -47,6 +47,30 @@ test('framesPerSecond_whenEverySecondRequestIsSkipped_isHalfTheRequests', () => 
   assert.equal(pace.framesPerSecond, 32);
 });
 
+test('framesPerSecond_afterThePageWasHiddenForAMinute_isTheSameAsBefore', () => {
+  const pace = new FramePace();
+  for (let frame = 0; frame < 5; frame++) {
+    pace.frameRequested(new FrameTime(0.015625));
+    pace.frameDrawn();
+  }
+
+  pace.frameRequested(new FrameTime(60));
+  pace.frameDrawn();
+
+  assert.equal(pace.framesPerSecond, 64);
+});
+
+test('framesPerSecond_whenEveryFrameTakesHalfASecond_isTwo', () => {
+  const pace = new FramePace();
+
+  for (let frame = 0; frame < 5; frame++) {
+    pace.frameRequested(new FrameTime(0.5));
+    pace.frameDrawn();
+  }
+
+  assert.equal(pace.framesPerSecond, 2);
+});
+
 test('framesPerSecond_beforeAFrameIsDrawn_isZero', () => {
   const pace = new FramePace();
 
