@@ -1,9 +1,11 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { BrowserHarness } from '../BrowserHarness.mjs';
+import { simulatedFogInBrowser } from './simulatedFogInBrowser.mjs';
+import { cellAt, cellsOfARow, mean } from './gridMeasurements.mjs';
 
 const GRID_SIZE = [24, 24, 8];
-const [WIDTH, HEIGHT, DEPTH] = GRID_SIZE;
+const [, HEIGHT] = GRID_SIZE;
 const WALL_COLUMN = 14;
 const STEPS_PER_SECOND = 60;
 const GUST = { u: 0.5, v: 0.5, velocityU: 1, velocityV: 0, radius: 0.15, strength: 1, outwardStrength: 0 };
@@ -39,35 +41,23 @@ test('airBlownAtAWall_atAnAngle_fliesAlongTheWall', async () => {
 test('airBlownAwayFromAWall_atAnAngle_fliesAlongTheWallAsFastAsFartherAway', async () => {
   const velocities = await airAfterAGust({ wallFromColumn: WALL_COLUMN, gust: { ...GUST, velocityU: -1, velocityV: 1 } });
 
-  const atTheWall = velocities[cellAt(WALL_COLUMN - 1, HEIGHT / 2, 2)][1];
-  const threeCellsAway = velocities[cellAt(WALL_COLUMN - 4, HEIGHT / 2, 2)][1];
+  const atTheWall = velocities[cellAt(GRID_SIZE, [WALL_COLUMN - 1, HEIGHT / 2, 2])][1];
+  const threeCellsAway = velocities[cellAt(GRID_SIZE, [WALL_COLUMN - 4, HEIGHT / 2, 2])][1];
   assert.ok(atTheWall > 0.8 * threeCellsAway, `speed along the wall in cells per second: ${atTheWall} at the wall, ${threeCellsAway} three cells away`);
 });
 
 async function airAfterAGust({ gust = GUST, ...bench }) {
-  const { page, pageErrors } = await harness.openModulePage();
-  const { velocities } = await page.evaluate(async (benchArguments) => {
-    const { simulatedFog } = await import('/Apps/web/Tests/Engine/SimulationBench.js');
-    return simulatedFog(benchArguments);
-  }, { solverId: 'curl', gridSize: GRID_SIZE, ...bench, script: [{ seconds: 0.25, stepsPerSecond: STEPS_PER_SECOND, windSources: [gust] }] });
-  assert.deepEqual(pageErrors, []);
-  await page.close();
+  const { velocities } = await simulatedFogInBrowser(harness, {
+    solverId: 'curl', gridSize: GRID_SIZE, ...bench, script: [{ seconds: 0.25, stepsPerSecond: STEPS_PER_SECOND, windSources: [gust] }],
+  });
   return velocities;
 }
 
 function cellPairsAcrossThePath() {
-  const cellsAlongThePath = Array.from({ length: 8 * DEPTH }, (_, i) => [8 + (i % 8), Math.floor(i / 8)]);
-  return cellsAlongThePath.map(([x, z]) => [cellAt(x, HEIGHT / 2 - 1, z), cellAt(x, HEIGHT / 2, z)]);
+  const [cellsAbove, cellsBelow] = [HEIGHT / 2 - 1, HEIGHT / 2].map((row) => cellsOfARow(GRID_SIZE, { row, fromColumn: 8, columnCount: 8 }));
+  return cellsAbove.map((cellAbove, i) => [cellAbove, cellsBelow[i]]);
 }
 
 function cellsInFrontOfTheWall() {
-  return Array.from({ length: HEIGHT }, (_, y) => cellAt(WALL_COLUMN - 1, y, 2));
-}
-
-function cellAt(x, y, z) {
-  return x + WIDTH * (y + HEIGHT * z);
-}
-
-function mean(values) {
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
+  return Array.from({ length: HEIGHT }, (_, y) => cellAt(GRID_SIZE, [WALL_COLUMN - 1, y, 2]));
 }
