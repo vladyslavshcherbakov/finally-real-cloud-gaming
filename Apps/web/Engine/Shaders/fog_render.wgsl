@@ -1,4 +1,5 @@
 //#include fullscreen_triangle
+//#include fog_code
 //#include extinction
 
 const BACK_SCATTERING = -0.25;
@@ -112,11 +113,12 @@ fn fogAlongRay(ray: ViewRay) -> FogLight {
     let farMetres = min(sliceDepthMetres(f32(sampleNumber + 1) / f32(samplesPerSlice)), endMetres);
     let middleMetres = 0.5 * (nearMetres + farMetres);
     let sampleUvw = vec3f(ray.canvasUv, max(sliceAtDepth(middleMetres), 0.5) / params.gridDepth);
-    let fogCell = textureSampleLevel(fog, clampSampler, sampleUvw, 0.0);
-    if (fogCell.r < FAINTEST_FOG) { continue; }
+    let fogCell = textureSampleLevel(shownFog, clampSampler, sampleUvw, 0.0);
+    let gridDensity = densityFromFogCode(fogCell.r);
+    if (gridDensity < FAINTEST_FOG) { continue; }
     let viewPoint = ray.direction * middleMetres * ray.metresPerDepthMetre;
     let secondPhaseOffset = textureSampleLevel(flow, clampSampler, sampleUvw, 0.0).xyz;
-    let extinction = densityWithDetail(fogCell.r, detailNoiseAt(viewPoint, middleMetres, fogCell.yzw, secondPhaseOffset)) * ray.extinctionPerBaseFog;
+    let extinction = densityWithDetail(gridDensity, detailNoiseAt(viewPoint, middleMetres, fogCell.yzw, secondPhaseOffset)) * ray.extinctionPerBaseFog;
     let segmentTransmittance = exp(-extinction * (farMetres - nearMetres) * ray.metresPerDepthMetre);
     fogLight.scattered += fogLight.transmittance * lightReachingFog(ray, viewPoint, sampleUvw) * (1.0 - segmentTransmittance);
     fogLight.transmittance *= segmentTransmittance;

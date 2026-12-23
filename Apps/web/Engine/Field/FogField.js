@@ -72,6 +72,7 @@ const FOG_UPDATE_BINDINGS = {
   clampSampler: 'sampler', fogOut: VECTOR_OUT, flowOut: VECTOR_OUT,
 };
 const FOG_UPDATE_KERNEL = { shader: 'fog_update', bindings: FOG_UPDATE_BINDINGS };
+const SHOWN_FOG_KERNEL = { shader: 'shown_fog', bindings: { fog: 'texture3d', shownFogOut: VECTOR_OUT } };
 const LIGHT_KERNEL = {
   shader: 'light',
   bindings: { fog: 'texture3d', solids: 'texture3d', windReach: 'texture3d', previousLight: 'texture3d', clampSampler: 'sampler', lightOut: VECTOR_OUT },
@@ -80,7 +81,7 @@ const LIGHT_KERNEL = {
 export const FOG_FIELD_KERNELS = [
   COLUMN_SURFACE_KERNEL, AIR_END_KERNEL, SOLIDS_KERNEL, OPENING_FOG_KERNEL, FOG_RESET_KERNEL, STOP_AIR_KERNEL, FOG_CARRY_OVER_KERNEL,
   WIND_REACH_KERNEL, VORTICITY_KERNEL, FORCES_KERNEL, DIVERGENCE_KERNEL, ...PRESSURE_MULTIGRID_KERNELS, PROJECT_KERNEL, FOG_UPDATE_KERNEL,
-  LIGHT_KERNEL, FIELD_DIAGNOSTICS_KERNEL,
+  SHOWN_FOG_KERNEL, LIGHT_KERNEL, FIELD_DIAGNOSTICS_KERNEL,
 ];
 
 export const FOG_FIELD_SHADERS = [...new Set(FOG_FIELD_KERNELS.map((spec) => spec.shader))];
@@ -105,6 +106,7 @@ export class FogField {
     this.velocity = this.velocities[0];
     this.fogTextures = [vectorTexture('fog A'), vectorTexture('fog B')];
     this.flowTextures = [vectorTexture('flow A'), vectorTexture('flow B')];
+    this.shownFog = vectorTexture('shown fog');
     this.columnSurface = columnTexture('column surface');
     this.airEnd = columnTexture('air end');
     this.solids = createTexture3D(device, 'solids', size, SOLIDS_FORMAT);
@@ -206,6 +208,10 @@ export class FogField {
     this.#fogIndex = nextIndex;
   }
 
+  updateShownFog(pass) {
+    this.#kernels.kernel(SHOWN_FOG_KERNEL).dispatch(pass, { fog: this.fog, shownFogOut: this.shownFog }, this.size);
+  }
+
   computeLight(pass) {
     this.#kernels.kernel(LIGHT_KERNEL).dispatch(pass, {
       fog: this.fog, solids: this.solids, windReach: this.windReach, previousLight: this.light, clampSampler: this.clampSampler,
@@ -216,7 +222,7 @@ export class FogField {
 
   destroy() {
     const textures = [
-      ...this.velocities, ...this.fogTextures, ...this.flowTextures, this.columnSurface, this.airEnd, this.solids, this.openingFog,
+      ...this.velocities, ...this.fogTextures, ...this.flowTextures, this.shownFog, this.columnSurface, this.airEnd, this.solids, this.openingFog,
       ...this.lightTextures, this.windReach, this.vorticity, this.acceleration,
     ];
     for (const texture of textures) texture.destroy();

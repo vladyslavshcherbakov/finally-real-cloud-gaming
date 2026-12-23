@@ -11,7 +11,7 @@ const BLACK = [0, 0, 0];
 const WHITE_TEXEL = [255, 255, 255, 255];
 const EVEN_FOG_WITHOUT_DETAIL = { quality: 'low', clumps: 0, heightFalloff: 1e6, detail: 0 };
 
-export async function shareOfAWhitePhotoSeen({ gridSize, canvasSize, settings, surfaceMetres, cameraHeightMetres }) {
+export async function shareOfAWhitePhotoSeen({ gridSize, canvasSize, settings, surfaceMetres, cameraHeightMetres, thickFogBelow }) {
   const bench = await EngineBench.open(FOG_FIELD_KERNELS);
   const { device, kernels } = bench;
   const field = new FogField(device, kernels, { ...noNoise(device), detail: createTexture3D(device, 'no detail noise', [1, 1, 1], 'rgba16float') }, gridSize);
@@ -22,11 +22,19 @@ export async function shareOfAWhitePhotoSeen({ gridSize, canvasSize, settings, s
     elapsedSeconds: 0, driftedMetres: 0, frameIndex: 0, stepSeconds: 0, secondsSinceLight: 0,
   }));
   bench.submit((pass) => field.resetFog(pass));
-  bench.submit((pass) => field.measureOpeningFog(pass));
+  if (thickFogBelow) bench.writeVectors(field.fog, ([x, y]) => [isBelow(thickFogBelow, x + 0.5, y + 0.5) ? 1 : 0, 0, 0, 0]);
+  bench.submit((pass) => {
+    field.measureOpeningFog(pass);
+    field.updateShownFog(pass);
+  });
   const frame = await picture(bench, field, { photo: whitePhoto(device), depthCodes: sceneDepth }, canvasSize);
   field.destroy();
   bench.close();
   return Array.from({ length: frame.width * frame.height }, (_, pixel) => linearFromSrgb(frame.rgba[pixel * 4] / 255));
+}
+
+function isBelow({ rowAtTheLeftEdge, rowsPerColumn }, x, y) {
+  return y > rowAtTheLeftEdge + rowsPerColumn * x;
 }
 
 async function picture(bench, field, scene, [width, height]) {

@@ -21,7 +21,7 @@ export class FogRenderer {
       FullscreenPass.create(device, shaders, params, {
         shader: 'fog_render',
         bindings: {
-          fog: 'texture3d', flow: 'texture3d', light: 'texture3d', detailNoise: 'texture3d', openingFog: 'texture3d',
+          shownFog: 'texture3d', flow: 'texture3d', light: 'texture3d', detailNoise: 'texture3d', openingFog: 'texture3d',
           sceneDepth: 'texture2d', photo: 'texture2d', clampSampler: 'sampler', repeatSampler: 'sampler',
         },
         targetFormat: FOG_LAYER_FORMAT,
@@ -57,7 +57,7 @@ export class FogRenderer {
 
   render(encoder, targetView, field, scene, timestampWrites) {
     this.#fogPass.draw(encoder, this.#fogLayer.createView(), {
-      fog: field.fog, flow: field.flow, light: field.light, detailNoise: field.noise.detail, openingFog: field.openingFog,
+      shownFog: field.shownFog, flow: field.flow, light: field.light, detailNoise: field.noise.detail, openingFog: field.openingFog,
       sceneDepth: scene.depthCodes, photo: scene.photo, clampSampler: field.clampSampler, repeatSampler: field.repeatSampler,
     });
     this.#compositePass.draw(encoder, targetView, {

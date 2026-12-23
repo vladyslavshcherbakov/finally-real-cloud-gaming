@@ -58,6 +58,7 @@ export class FogSimulation {
     this.#field.measureWindReach(pass);
     this.#solver.step(pass);
     this.#field.transportFog(pass);
+    this.#field.updateShownFog(pass);
     if (frameIndex % LIGHT_UPDATE_EVERY_FRAMES === 0) {
       this.#field.computeLight(pass);
       this.#secondsSinceLight = 0;
