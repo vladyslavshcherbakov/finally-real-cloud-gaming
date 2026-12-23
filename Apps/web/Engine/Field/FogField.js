@@ -16,6 +16,7 @@ const FOG_RESET_KERNEL = {
     flowNoise: 'texture3d', repeatSampler: 'sampler', fogOut: VECTOR_OUT, flowOut: VECTOR_OUT,
   },
 };
+const STOP_AIR_KERNEL = { shader: 'stop_air', bindings: { velocityOut: VECTOR_OUT } };
 const FOG_CARRY_OVER_KERNEL = {
   shader: 'fog_carry_over',
   bindings: {
@@ -60,7 +61,7 @@ const LIGHT_KERNEL = {
 };
 
 export const FOG_FIELD_KERNELS = [
-  SOLIDS_KERNEL, FOG_RESET_KERNEL, FOG_CARRY_OVER_KERNEL, WIND_REACH_KERNEL, VORTICITY_KERNEL, FORCES_KERNEL, DIVERGENCE_KERNEL,
+  SOLIDS_KERNEL, FOG_RESET_KERNEL, STOP_AIR_KERNEL, FOG_CARRY_OVER_KERNEL, WIND_REACH_KERNEL, VORTICITY_KERNEL, FORCES_KERNEL, DIVERGENCE_KERNEL,
   ...PRESSURE_MULTIGRID_KERNELS, PROJECT_KERNEL, FOG_UPDATE_KERNEL, LIGHT_KERNEL, FIELD_DIAGNOSTICS_KERNEL,
 ];
 
@@ -92,7 +93,7 @@ export class FogField {
     this.vorticity = vectorTexture('vorticity');
     this.acceleration = vectorTexture('acceleration');
     this.divergence = createStorageBuffer(device, 'divergence', this.cellCount * 4);
-    this.pressure = createStorageBuffer(device, 'pressure', this.cellCount * 4);
+    this.pressure = createStorageBuffer(device, 'pressure', this.cellCount * 4, GPUBufferUsage.COPY_DST);
     this.pressureSolver = new PressureMultigrid(device, kernels, size, this.divergence, this.pressure);
     this.diagnostics = new FieldDiagnostics(device, kernels);
     this.clampSampler = device.createSampler({
@@ -126,11 +127,15 @@ export class FogField {
 
   resetFog(pass, sceneDepth) {
     this.#fogIndex = 0;
-    this.#device.queue.writeBuffer(this.windBuildUp, 0, new Float32Array(this.columnCount));
     this.#kernels.kernel(FOG_RESET_KERNEL).dispatch(pass, {
       flowNoise: this.#noise.flow, repeatSampler: this.repeatSampler, fogOut: this.fogTextures[0], flowOut: this.flowTextures[0],
     }, this.size);
+    this.#stopAllAir(pass);
     this.measureWindReach(pass, sceneDepth);
+  }
+
+  stopAir(pass, velocityTextures) {
+    for (const velocityOut of velocityTextures) this.#kernels.kernel(STOP_AIR_KERNEL).dispatch(pass, { velocityOut }, this.size);
   }
 
   carryFogOver(pass, previousField) {
@@ -185,5 +190,11 @@ export class FogField {
     this.windBuildUp.destroy();
     this.divergence.destroy();
     this.pressure.destroy();
+  }
+
+  #stopAllAir(pass) {
+    this.stopAir(pass, this.velocities);
+    this.#device.queue.writeBuffer(this.pressure, 0, new Float32Array(this.cellCount));
+    this.#device.queue.writeBuffer(this.windBuildUp, 0, new Float32Array(this.columnCount));
   }
 }

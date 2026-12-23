@@ -44,6 +44,7 @@
 - The hide button folds the menu into one small button with the frame rate. Tapping it brings the menu back.
 - The quality has three levels: low, medium and high. Medium is the default.
 - Changing the algorithm or the quality starts the fog again from its base state.
+- The "Reset fog" button brings back the opening fog and stops the air.
 - The settings the player changed are kept in the browser for the next visit. The others follow the defaults of the current version.
 - "Next scene" opens another scene from the manifest, when there is more than one.
 - "Load photo" opens a photo from the device as the scene. The photo must hold a depth map: a photo taken in Portrait mode on an iPhone does. The browser reads the depth map, turns it into distances and builds the scene on the device. Nothing is sent anywhere.

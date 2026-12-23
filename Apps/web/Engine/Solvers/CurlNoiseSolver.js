@@ -18,6 +18,7 @@ export class CurlNoiseSolver {
   #field;
   #impulses;
   #currentIndex = 0;
+  #needsReset = true;
 
   constructor({ device, kernels, field }) {
     this.#kernels = kernels;
@@ -34,12 +35,17 @@ export class CurlNoiseSolver {
   }
 
   reset() {
+    this.#needsReset = true;
     this.#currentIndex = 0;
     this.#field.velocity = this.#field.velocities[0];
   }
 
   step(pass) {
     const field = this.#field;
+    if (this.#needsReset) {
+      field.stopAir(pass, this.#impulses);
+      this.#needsReset = false;
+    }
     const nextIndex = 1 - this.#currentIndex;
     this.#kernels.kernel(CURL_NOISE_FLOW_KERNEL).dispatch(pass, {
       velocity: field.velocities[this.#currentIndex], impulse: this.#impulses[this.#currentIndex], solids: field.solids, windReach: field.windReach,

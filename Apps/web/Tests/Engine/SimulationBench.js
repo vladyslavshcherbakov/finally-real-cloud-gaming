@@ -16,7 +16,10 @@ const EVEN_FOG = { quality: 'low', clumps: 0, heightFalloff: 1e6 };
 
 export async function simulatedFog({ solverId, gridSize, settings = {}, surfaceMetres = FARTHEST_DEPTH_METRES, script }) {
   const simulationRun = await SimulationRun.start({ solverId, gridSize, settings: { ...defaultSettings(SOLVER_IDS), ...EVEN_FOG, ...settings }, surfaceMetres });
-  for (const { seconds, stepsPerSecond, windSources = [] } of script) simulationRun.blow({ seconds, stepsPerSecond, windSources });
+  for (const part of script) {
+    if (part.resetsFog) simulationRun.resetFog();
+    else simulationRun.blow(part);
+  }
   return simulationRun.finish();
 }
 
@@ -51,7 +54,11 @@ class SimulationRun {
     return simulationRun;
   }
 
-  blow({ seconds, stepsPerSecond, windSources }) {
+  resetFog() {
+    this.#simulation.resetFog(this.#sceneDepth);
+  }
+
+  blow({ seconds, stepsPerSecond, windSources = [] }) {
     const frameTime = new FrameTime(1 / stepsPerSecond);
     for (let step = 0; step < Math.round(seconds * stepsPerSecond); step++) {
       this.#elapsedSeconds += frameTime.simulationSeconds;
