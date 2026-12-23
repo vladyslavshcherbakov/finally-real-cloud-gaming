@@ -7,10 +7,25 @@ const VECTOR_OUT = `write3d:${VECTOR_FORMAT}`;
 const SOLIDS_FORMAT = 'rgba8unorm';
 
 const COLUMN_WORKGROUP = [8, 8, 1];
+const COLUMN_SURFACE_KERNEL = {
+  shader: 'column_surface',
+  workgroupSize: COLUMN_WORKGROUP,
+  bindings: { sceneDepth: 'texture2d', clampSampler: 'sampler', columnSurfaceOut: VECTOR_OUT },
+};
+const AIR_END_KERNEL = {
+  shader: 'air_end',
+  workgroupSize: COLUMN_WORKGROUP,
+  bindings: { columnSurface: 'texture3d', airEndOut: VECTOR_OUT },
+};
 const SOLIDS_KERNEL = {
   shader: 'solids',
   workgroupSize: COLUMN_WORKGROUP,
-  bindings: { sceneDepth: 'texture2d', clampSampler: 'sampler', solidsOut: `write3d:${SOLIDS_FORMAT}` },
+  bindings: { airEnd: 'texture3d', solidsOut: `write3d:${SOLIDS_FORMAT}` },
+};
+const OPENING_FOG_KERNEL = {
+  shader: 'opening_fog',
+  workgroupSize: COLUMN_WORKGROUP,
+  bindings: { flowNoise: 'texture3d', repeatSampler: 'sampler', openingFogOut: VECTOR_OUT },
 };
 const FOG_RESET_KERNEL = {
   shader: 'fog_reset',
@@ -34,7 +49,7 @@ const WIND_REACH_KERNEL = {
   shader: 'wind_reach',
   workgroupSize: COLUMN_WORKGROUP,
   bindings: {
-    fog: 'texture3d', flow: 'texture3d', sceneDepth: 'texture2d', flowNoise: 'texture3d', clampSampler: 'sampler', repeatSampler: 'sampler',
+    fog: 'texture3d', flow: 'texture3d', airEnd: 'texture3d', openingFog: 'texture3d', clampSampler: 'sampler',
     windBuildUp: 'readWrite:array<f32>', windReachOut: VECTOR_OUT,
   },
 };
@@ -53,8 +68,8 @@ const PROJECT_KERNEL = {
   bindings: { velocity: 'texture3d', pressure: 'read:array<f32>', solids: 'texture3d', velocityOut: VECTOR_OUT },
 };
 const FOG_UPDATE_BINDINGS = {
-  velocity: 'texture3d', solids: 'texture3d', fog: 'texture3d', flow: 'texture3d', windReach: 'texture3d',
-  flowNoise: 'texture3d', clampSampler: 'sampler', repeatSampler: 'sampler', fogOut: VECTOR_OUT, flowOut: VECTOR_OUT,
+  velocity: 'texture3d', solids: 'texture3d', fog: 'texture3d', flow: 'texture3d', windReach: 'texture3d', openingFog: 'texture3d',
+  clampSampler: 'sampler', fogOut: VECTOR_OUT, flowOut: VECTOR_OUT,
 };
 const FOG_UPDATE_KERNEL = { shader: 'fog_update', bindings: FOG_UPDATE_BINDINGS };
 const LIGHT_KERNEL = {
@@ -63,8 +78,9 @@ const LIGHT_KERNEL = {
 };
 
 export const FOG_FIELD_KERNELS = [
-  SOLIDS_KERNEL, FOG_RESET_KERNEL, STOP_AIR_KERNEL, FOG_CARRY_OVER_KERNEL, WIND_REACH_KERNEL, VORTICITY_KERNEL, FORCES_KERNEL, DIVERGENCE_KERNEL,
-  ...PRESSURE_MULTIGRID_KERNELS, PROJECT_KERNEL, FOG_UPDATE_KERNEL, LIGHT_KERNEL, FIELD_DIAGNOSTICS_KERNEL,
+  COLUMN_SURFACE_KERNEL, AIR_END_KERNEL, SOLIDS_KERNEL, OPENING_FOG_KERNEL, FOG_RESET_KERNEL, STOP_AIR_KERNEL, FOG_CARRY_OVER_KERNEL,
+  WIND_REACH_KERNEL, VORTICITY_KERNEL, FORCES_KERNEL, DIVERGENCE_KERNEL, ...PRESSURE_MULTIGRID_KERNELS, PROJECT_KERNEL, FOG_UPDATE_KERNEL,
+  LIGHT_KERNEL, FIELD_DIAGNOSTICS_KERNEL,
 ];
 
 export const FOG_FIELD_SHADERS = [...new Set(FOG_FIELD_KERNELS.map((spec) => spec.shader))];
@@ -84,11 +100,15 @@ export class FogField {
     this.cellCount = size[0] * size[1] * size[2];
     this.columnCount = size[0] * size[1];
     const vectorTexture = (label) => createTexture3D(device, label, size, VECTOR_FORMAT);
+    const columnTexture = (label) => createTexture3D(device, label, [size[0], size[1], 1], VECTOR_FORMAT);
     this.velocities = [vectorTexture('velocity A'), vectorTexture('velocity B'), vectorTexture('velocity C')];
     this.velocity = this.velocities[0];
     this.fogTextures = [vectorTexture('fog A'), vectorTexture('fog B')];
     this.flowTextures = [vectorTexture('flow A'), vectorTexture('flow B')];
+    this.columnSurface = columnTexture('column surface');
+    this.airEnd = columnTexture('air end');
     this.solids = createTexture3D(device, 'solids', size, SOLIDS_FORMAT);
+    this.openingFog = vectorTexture('opening fog');
     this.lightTextures = [vectorTexture('light A'), vectorTexture('light B')];
     this.windReach = vectorTexture('wind reach');
     this.windBuildUp = createStorageBuffer(device, 'wind build-up', this.columnCount * 4, GPUBufferUsage.COPY_DST);
@@ -123,17 +143,20 @@ export class FogField {
   }
 
   buildSolids(pass, sceneDepth) {
-    this.#kernels.kernel(SOLIDS_KERNEL).dispatch(pass, { sceneDepth, clampSampler: this.clampSampler, solidsOut: this.solids }, [this.size[0], this.size[1], 1]);
+    this.#kernels.kernel(COLUMN_SURFACE_KERNEL).dispatch(pass, {
+      sceneDepth, clampSampler: this.clampSampler, columnSurfaceOut: this.columnSurface,
+    }, this.#columns);
+    this.#kernels.kernel(AIR_END_KERNEL).dispatch(pass, { columnSurface: this.columnSurface, airEndOut: this.airEnd }, this.#columns);
+    this.#kernels.kernel(SOLIDS_KERNEL).dispatch(pass, { airEnd: this.airEnd, solidsOut: this.solids }, this.#columns);
     this.pressureSolver.buildLevelSolids(pass, this.solids);
   }
 
-  resetFog(pass, sceneDepth) {
+  resetFog(pass) {
     this.#fogIndex = 0;
     this.#kernels.kernel(FOG_RESET_KERNEL).dispatch(pass, {
       flowNoise: this.#noise.flow, repeatSampler: this.repeatSampler, fogOut: this.fogTextures[0], flowOut: this.flowTextures[0],
     }, this.size);
     this.#stopAllAir(pass);
-    this.measureWindReach(pass, sceneDepth);
   }
 
   stopAir(pass, velocityTextures) {
@@ -148,11 +171,17 @@ export class FogField {
     }, this.size);
   }
 
-  measureWindReach(pass, sceneDepth) {
+  measureOpeningFog(pass) {
+    this.#kernels.kernel(OPENING_FOG_KERNEL).dispatch(pass, {
+      flowNoise: this.#noise.flow, repeatSampler: this.repeatSampler, openingFogOut: this.openingFog,
+    }, this.#columns);
+  }
+
+  measureWindReach(pass) {
     this.#kernels.kernel(WIND_REACH_KERNEL).dispatch(pass, {
-      fog: this.fog, flow: this.flow, sceneDepth, flowNoise: this.#noise.flow, clampSampler: this.clampSampler, repeatSampler: this.repeatSampler,
+      fog: this.fog, flow: this.flow, airEnd: this.airEnd, openingFog: this.openingFog, clampSampler: this.clampSampler,
       windBuildUp: this.windBuildUp, windReachOut: this.windReach,
-    }, [this.size[0], this.size[1], 1]);
+    }, this.#columns);
   }
 
   computeAcceleration(pass, velocity) {
@@ -171,8 +200,8 @@ export class FogField {
   transportFog(pass) {
     const nextIndex = 1 - this.#fogIndex;
     this.#kernels.kernel(FOG_UPDATE_KERNEL).dispatch(pass, {
-      velocity: this.velocity, solids: this.solids, fog: this.fog, flow: this.flow, windReach: this.windReach, flowNoise: this.#noise.flow,
-      clampSampler: this.clampSampler, repeatSampler: this.repeatSampler, fogOut: this.fogTextures[nextIndex], flowOut: this.flowTextures[nextIndex],
+      velocity: this.velocity, solids: this.solids, fog: this.fog, flow: this.flow, windReach: this.windReach, openingFog: this.openingFog,
+      clampSampler: this.clampSampler, fogOut: this.fogTextures[nextIndex], flowOut: this.flowTextures[nextIndex],
     }, this.size);
     this.#fogIndex = nextIndex;
   }
@@ -186,13 +215,20 @@ export class FogField {
   }
 
   destroy() {
-    const textures = [...this.velocities, ...this.fogTextures, ...this.flowTextures, this.solids, ...this.lightTextures, this.windReach, this.vorticity, this.acceleration];
+    const textures = [
+      ...this.velocities, ...this.fogTextures, ...this.flowTextures, this.columnSurface, this.airEnd, this.solids, this.openingFog,
+      ...this.lightTextures, this.windReach, this.vorticity, this.acceleration,
+    ];
     for (const texture of textures) texture.destroy();
     this.pressureSolver.destroy();
     this.diagnostics.destroy();
     this.windBuildUp.destroy();
     this.divergence.destroy();
     this.pressure.destroy();
+  }
+
+  get #columns() {
+    return [this.size[0], this.size[1], 1];
   }
 
   #stopAllAir(pass) {

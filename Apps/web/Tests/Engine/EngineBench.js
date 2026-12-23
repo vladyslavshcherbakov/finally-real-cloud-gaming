@@ -3,6 +3,7 @@ import { ShaderLibrary } from '../../Engine/Gpu/ShaderLibrary.js';
 import { KernelLibrary } from '../../Engine/Gpu/Kernel.js';
 import { ParamsBuffer } from '../../Engine/Gpu/ParamsBuffer.js';
 import { createTexture3D, halfFloatBits } from '../../Engine/Gpu/gpuResources.js';
+import { FogRenderer, FOG_RENDERER_SHADERS } from '../../Engine/Render/FogRenderer.js';
 import { Logger } from '../../../../Shared/Logging/Logger.js';
 
 export const NEAR_SLICE_METRES = 1;
@@ -34,6 +35,10 @@ export class EngineBench {
     const kernels = new KernelLibrary(device, shaders, params, logger);
     await kernels.prepare(kernelSpecs);
     return new EngineBench(device, kernels, params);
+  }
+
+  async createFogRenderer(targetFormat) {
+    return FogRenderer.create(this.device, await ShaderLibrary.load(FOG_RENDERER_SHADERS), this.#params, targetFormat);
   }
 
   setParams(valuesByName) {

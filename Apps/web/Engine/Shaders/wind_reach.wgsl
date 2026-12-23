@@ -1,4 +1,4 @@
-//#include opening_fog
+//#include extinction
 
 const FARTHEST_WEAKENING_BEFORE_THE_WIND_BUILDS_UP = 0.4;
 const SECONDS_OF_FULL_WIND_TO_BUILD_UP = 2.0;
@@ -10,20 +10,21 @@ const COLUMN_OPTICAL_DEPTH_CLEARED_AT_THE_PLAIN_RATE = 15.0;
 @compute @workgroup_size(WORKGROUP_SIZE_X, WORKGROUP_SIZE_Y, WORKGROUP_SIZE_Z)
 fn main(@builtin(global_invocation_id) column: vec3u) {
   if (any(column.xy >= vec2u(gridSize().xy))) { return; }
-  let surfaceMetres = columnSurfaceMetres(column.xy);
-  let openingPerMeanBaseFog = openingOpticalDepthPerMeanBaseFog(column.xy, surfaceMetres);
-  let extinctionPerBaseFog = openingPerMeanBaseFog / fogMetresInFrontOf(surfaceMetres);
-  let clearingSpeedUp = max(1.0, columnOpticalDepth(column.xy, surfaceMetres, extinctionPerBaseFog) / COLUMN_OPTICAL_DEPTH_CLEARED_AT_THE_PLAIN_RATE);
+  let airEndMetres = textureLoad(airEnd, vec3u(column.xy, 0u), 0).r;
+  let clearingSpeedUp = max(1.0, columnOpticalDepth(column.xy, airEndMetres) / COLUMN_OPTICAL_DEPTH_CLEARED_AT_THE_PLAIN_RATE);
   let buildUp = updatedWindBuildUp(column.xy);
-  storeWindReachOfEachSlice(column.xy, surfaceMetres, buildUp, clearingSpeedUp, openingPerMeanBaseFog);
+  storeWindReachOfEachSlice(column.xy, airEndMetres, buildUp, clearingSpeedUp);
 }
 
-fn columnOpticalDepth(column: vec2u, surfaceMetres: f32, extinctionPerBaseFog: f32) -> f32 {
-  var opticalDepth = 0.0;
+fn columnOpticalDepth(column: vec2u, airEndMetres: f32) -> f32 {
+  var fogMetres = 0.0;
+  var sliceNearMetres = 0.0;
   for (var slice = 0u; slice < u32(params.gridDepth); slice++) {
-    opticalDepth += textureLoad(fog, vec3u(column, slice), 0).r * extinctionPerBaseFog * sliceMetresInFrontOfSurface(slice, surfaceMetres);
+    let sliceFarMetres = min(sliceDepthMetres(f32(slice) + 1.0), airEndMetres);
+    fogMetres += textureLoad(fog, vec3u(column, slice), 0).r * max(sliceFarMetres - sliceNearMetres, 0.0);
+    sliceNearMetres = sliceFarMetres;
   }
-  return opticalDepth;
+  return fogMetres * extinctionPerBaseFog((vec2f(column) + 0.5) / gridSize().xy, airEndMetres);
 }
 
 fn updatedWindBuildUp(column: vec2u) -> f32 {
@@ -40,12 +41,12 @@ fn updatedWindBuildUp(column: vec2u) -> f32 {
   return buildUpNow;
 }
 
-fn storeWindReachOfEachSlice(column: vec2u, surfaceMetres: f32, buildUp: f32, clearingSpeedUp: f32, openingPerMeanBaseFog: f32) {
+fn storeWindReachOfEachSlice(column: vec2u, airEndMetres: f32, buildUp: f32, clearingSpeedUp: f32) {
   let farthestWeakening = FARTHEST_WEAKENING_BEFORE_THE_WIND_BUILDS_UP * (1.0 - buildUp);
   for (var slice = 0u; slice < u32(params.gridDepth); slice++) {
-    let shareOfTheWayToTheSurface = clamp(sliceDepthMetres(f32(slice) + 0.5) / fogMetresInFrontOf(surfaceMetres), 0.0, 1.0);
-    let isInFrontOfTheSurface = select(0.0, 1.0, sliceDepthMetres(f32(slice)) < surfaceMetres);
+    let shareOfTheWayToTheSurface = clamp(sliceDepthMetres(f32(slice) + 0.5) / fogMetresInFrontOf(airEndMetres), 0.0, 1.0);
+    let isInFrontOfTheSurface = select(0.0, 1.0, sliceDepthMetres(f32(slice)) < airEndMetres);
     let reach = (1.0 - farthestWeakening * shareOfTheWayToTheSurface) * isInFrontOfTheSurface;
-    textureStore(windReachOut, vec3u(column, slice), vec4f(reach, clearingSpeedUp, isInFrontOfTheSurface, openingPerMeanBaseFog));
+    textureStore(windReachOut, vec3u(column, slice), vec4f(reach, clearingSpeedUp, isInFrontOfTheSurface, 0.0));
   }
 }

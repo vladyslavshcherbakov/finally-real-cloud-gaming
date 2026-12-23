@@ -37,7 +37,7 @@
 ## Depth
 
 - The fog stops at the surface of the photo, so it lies in front of buildings and hides behind them.
-- Buildings and the ground are solid for the fog. The fog passes through things that are thinner than a cell of the grid, such as a railing.
+- Buildings and the ground are solid for the fog. The fog passes through things that are narrower than five cells of the grid, such as a railing or a lamp post.
 - The fog is never brighter than the sky of the scene, so thinned fog does not glare.
 - The fog is lit as one even layer, so its light and shade do not trace the shapes behind it.
 

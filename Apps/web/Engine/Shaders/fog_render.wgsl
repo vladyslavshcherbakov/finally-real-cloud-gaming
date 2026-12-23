@@ -1,4 +1,5 @@
 //#include fullscreen_triangle
+//#include extinction
 
 const BACK_SCATTERING = -0.25;
 const BACK_SCATTERING_SHARE = 0.3;
@@ -21,6 +22,7 @@ struct ViewRay {
   direction: vec3f,
   metresPerDepthMetre: f32,
   surfaceDepthMetres: f32,
+  extinctionPerBaseFog: f32,
   phase: f32,
   glow: vec3f,
 }
@@ -48,7 +50,7 @@ fn viewRay(canvasUv: vec2f) -> ViewRay {
   let phase = min(LARGEST_PHASE,
     mix(henyeyGreenstein(cosToSun, params.forwardScattering), henyeyGreenstein(cosToSun, BACK_SCATTERING), BACK_SCATTERING_SHARE));
   let glow = desaturated(textureSampleLevel(photo, clampSampler, rayPhotoUv, WHOLE_PHOTO_MIP).rgb, GLOW_DESATURATION) * params.sceneGlowIntensity;
-  return ViewRay(canvasUv, rayPhotoUv, direction, length(unnormalised), surfaceDepthMetres, phase, glow);
+  return ViewRay(canvasUv, rayPhotoUv, direction, length(unnormalised), surfaceDepthMetres, extinctionPerBaseFog(canvasUv, surfaceDepthMetres), phase, glow);
 }
 
 fn detailNoiseAt(viewPoint: vec3f, depthMetres: f32, firstPhaseOffset: vec3f, secondPhaseOffset: vec3f) -> f32 {
@@ -99,10 +101,6 @@ fn boundedBySky(scatteredLight: vec3f) -> vec3f {
   return scatteredLight * (brightestFogLuminance / lightLuminance);
 }
 
-fn extinctionPerBaseFog(ray: ViewRay, sampleUvw: vec3f) -> f32 {
-  return textureSampleLevel(windReach, clampSampler, sampleUvw, 0.0).a / fogMetresInFrontOf(ray.surfaceDepthMetres);
-}
-
 fn fogAlongRay(ray: ViewRay) -> FogLight {
   var fogLight = FogLight(vec3f(0.0), 1.0);
   let endMetres = min(ray.surfaceDepthMetres, params.farSliceMetres);
@@ -118,8 +116,7 @@ fn fogAlongRay(ray: ViewRay) -> FogLight {
     if (fogCell.r < FAINTEST_FOG) { continue; }
     let viewPoint = ray.direction * middleMetres * ray.metresPerDepthMetre;
     let secondPhaseOffset = textureSampleLevel(flow, clampSampler, sampleUvw, 0.0).xyz;
-    let extinction = densityWithDetail(fogCell.r, detailNoiseAt(viewPoint, middleMetres, fogCell.yzw, secondPhaseOffset))
-      * extinctionPerBaseFog(ray, sampleUvw);
+    let extinction = densityWithDetail(fogCell.r, detailNoiseAt(viewPoint, middleMetres, fogCell.yzw, secondPhaseOffset)) * ray.extinctionPerBaseFog;
     let segmentTransmittance = exp(-extinction * (farMetres - nearMetres) * ray.metresPerDepthMetre);
     fogLight.scattered += fogLight.transmittance * lightReachingFog(ray, viewPoint, sampleUvw) * (1.0 - segmentTransmittance);
     fogLight.transmittance *= segmentTransmittance;

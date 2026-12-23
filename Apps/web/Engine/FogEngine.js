@@ -141,7 +141,7 @@ export class FogEngine {
       this.#logger.info(`fog not reset: engine is ${this.#phase}`);
       return;
     }
-    this.#simulation.resetFog(this.#scene.depthCodes);
+    this.#simulation.resetFog();
     this.#diagnosticsLog.fogWasReset();
     this.#logger.info('fog reset to its base state');
   }
@@ -231,7 +231,7 @@ export class FogEngine {
       this.#logger.info(`solver ${requestedSolverId} not applied: the setting or the engine changed while it compiled`);
       return;
     }
-    this.#simulation.replaceSolver(solverClass(requestedSolverId), QUALITY_PRESETS[this.#settings.values.quality], this.#scene.depthCodes);
+    this.#simulation.replaceSolver(solverClass(requestedSolverId), QUALITY_PRESETS[this.#settings.values.quality]);
     this.#diagnosticsLog.fogWasReset();
     this.#logger.info(`solver replaced by ${requestedSolverId} and the fog reset to its base state: ${reason}`);
   }
@@ -275,7 +275,7 @@ export class FogEngine {
     const isTimed = this.#timer?.canMeasureThisFrame ?? false;
     const encoder = this.#device.createCommandEncoder({ label: 'frame' });
     const pass = encoder.beginComputePass({ label: 'simulation', timestampWrites: isTimed ? this.#timer.startWrites : undefined });
-    this.#simulation.encodeStep(pass, this.#scene.depthCodes, this.#frameIndex);
+    this.#simulation.encodeStep(pass, this.#frameIndex);
     pass.end();
     const field = this.#simulation.field;
     this.#renderer.render(encoder, this.#frameTarget.currentView(), field, this.#scene, isTimed ? this.#timer.endWrites : undefined);

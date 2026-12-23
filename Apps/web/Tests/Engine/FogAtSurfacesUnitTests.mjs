@@ -16,8 +16,7 @@ const ROAD_SLICE_BY_ROW = Array.from({ length: ROAD_GRID_SIZE[1] }, (_, row) => 
 const ROAD_METRES_BY_ROW = ROAD_SLICE_BY_ROW.map((slice) => sliceDepthMetres(ROAD_GRID_SIZE, slice));
 
 const POST_GRID_SIZE = [24, 24, 24];
-const POST_COLUMN = 12;
-const DEPTH_PIXELS_PER_COLUMN = 10;
+const FIRST_POST_COLUMN = 11;
 
 let harness;
 
@@ -62,25 +61,25 @@ test('fogInAValley_belowTheGroundOfTheCamera_isLitAsIfTheCameraStoodFarAboveTheG
   assert.ok(largestDifference < 0.5, `largest difference of the optical depth to the sun: ${largestDifference}`);
 });
 
-test('fogBlownAcrossARailing_thatIsThinnerThanACell_isNotSqueezedAgainstIt', async () => {
+test('fogBlownAcrossARailing_threeCellsWide_isNotSqueezedAgainstIt', async () => {
   const { densities } = await simulatedFogInBrowser(harness, {
-    solverId: 'mpm', gridSize: POST_GRID_SIZE, surfaceMetresByColumn: farWallBehindAPost({ shareOfTheColumn: 0.7 }),
+    solverId: 'mpm', gridSize: POST_GRID_SIZE, surfaceMetresByColumn: farWallBehindAPost({ columnCount: 3 }),
     script: [{ seconds: 0.3, stepsPerSecond: STEPS_PER_SECOND, windSources: [GUST_TO_THE_RIGHT] }],
   });
 
-  const thickestFogBeforeTheRailing = Math.max(...fogOfAColumn(densities, POST_COLUMN - 1).slice(0, 12));
+  const thickestFogBeforeTheRailing = Math.max(...fogOfAColumn(densities, FIRST_POST_COLUMN - 1).slice(0, 12));
   assert.ok(thickestFogBeforeTheRailing < 1.5, `thickest fog before the railing: ${thickestFogBeforeTheRailing} of the base fog`);
 });
 
-test('fogBehindAPost_whenTheFogBesideItIsBlownAway_isGoneToo', async () => {
+test('fogBehindTheEdgeOfAWall_whenTheFogBesideItIsBlownAway_isGoneToo', async () => {
   const { densities } = await simulatedFogInBrowser(harness, {
-    solverId: 'flip', gridSize: POST_GRID_SIZE, surfaceMetresByColumn: farWallBehindAPost({ shareOfTheColumn: 1 }),
+    solverId: 'flip', gridSize: POST_GRID_SIZE, surfaceMetresByColumn: farWallBehindAPost({ columnCount: 6 }),
     script: [{ seconds: 0.4, stepsPerSecond: STEPS_PER_SECOND, windSources: [GUST_DOWN] }, { seconds: 0.3, stepsPerSecond: STEPS_PER_SECOND }],
   });
 
-  const fogBehindThePost = mean(fogOfAColumn(densities, POST_COLUMN).slice(11, 15));
-  const fogBesideThePost = mean([POST_COLUMN - 1, POST_COLUMN + 1].flatMap((column) => fogOfAColumn(densities, column).slice(11, 15)));
-  assert.ok(fogBehindThePost < fogBesideThePost + 0.05, `fog behind the post: ${fogBehindThePost}, beside it: ${fogBesideThePost}`);
+  const fogBehindTheEdge = mean(fogOfAColumn(densities, FIRST_POST_COLUMN).slice(11, 15));
+  const fogBesideTheWall = mean(fogOfAColumn(densities, FIRST_POST_COLUMN - 1).slice(11, 15));
+  assert.ok(fogBehindTheEdge < fogBesideTheWall + 0.05, `fog behind the edge of the wall: ${fogBehindTheEdge}, beside the wall: ${fogBesideTheWall}`);
 });
 
 async function opticalDepthsInAValley({ cameraHeightMetres }) {
@@ -98,14 +97,11 @@ function swipeDown() {
   return Array.from({ length: steps }, (_, step) => ({ stepCount: 1, stepsPerSecond: STEPS_PER_SECOND, windSources: [{ ...GUST_DOWN, v: (step + 0.5) / steps }] }));
 }
 
-function farWallBehindAPost({ shareOfTheColumn }) {
+function farWallBehindAPost({ columnCount }) {
   const postMetres = sliceDepthMetres(POST_GRID_SIZE, 6.4);
   const wallMetres = sliceDepthMetres(POST_GRID_SIZE, 18.5);
-  const halfWidth = shareOfTheColumn / 2 + 0.01;
-  return Array.from({ length: POST_GRID_SIZE[0] * DEPTH_PIXELS_PER_COLUMN }, (_, pixel) => {
-    const column = (pixel + 0.5) / DEPTH_PIXELS_PER_COLUMN;
-    return Math.abs(column - (POST_COLUMN + 0.5)) < halfWidth ? postMetres : wallMetres;
-  });
+  const isPost = (column) => column >= FIRST_POST_COLUMN && column < FIRST_POST_COLUMN + columnCount;
+  return Array.from({ length: POST_GRID_SIZE[0] }, (_, column) => (isPost(column) ? postMetres : wallMetres));
 }
 
 function fogShareInFrontOf(surfaceMetres, densities, row) {

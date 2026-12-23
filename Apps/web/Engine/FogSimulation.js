@@ -29,22 +29,22 @@ export class FogSimulation {
   }
 
   prepare(sceneDepth) {
-    this.#prepareGrid(sceneDepth, (pass) => this.#field.resetFog(pass, sceneDepth));
+    this.#prepareGrid(sceneDepth, (pass) => this.#field.resetFog(pass));
   }
 
   prepareWithFogOf(previousSimulation, sceneDepth) {
     this.#prepareGrid(sceneDepth, (pass) => this.#field.carryFogOver(pass, previousSimulation.field));
   }
 
-  replaceSolver(Solver, quality, sceneDepth) {
+  replaceSolver(Solver, quality) {
     this.#solver.destroy();
     this.#kernels.forgetBindGroups();
     this.#solver = this.#createdSolver(Solver, quality);
-    this.resetFog(sceneDepth);
+    this.resetFog();
   }
 
-  resetFog(sceneDepth) {
-    this.#submitComputeWork('reset fog', (pass) => this.#field.resetFog(pass, sceneDepth));
+  resetFog() {
+    this.#submitComputeWork('reset fog', (pass) => this.#field.resetFog(pass));
     this.#solver.reset();
     this.#secondsSinceLight = Infinity;
   }
@@ -53,8 +53,9 @@ export class FogSimulation {
     this.#secondsSinceLight += simulationSeconds;
   }
 
-  encodeStep(pass, sceneDepth, frameIndex) {
-    this.#field.measureWindReach(pass, sceneDepth);
+  encodeStep(pass, frameIndex) {
+    this.#field.measureOpeningFog(pass);
+    this.#field.measureWindReach(pass);
     this.#solver.step(pass);
     this.#field.transportFog(pass);
     if (frameIndex % LIGHT_UPDATE_EVERY_FRAMES === 0) {
@@ -73,6 +74,8 @@ export class FogSimulation {
     this.#submitComputeWork('prepare grid', (pass) => {
       this.#field.buildSolids(pass, sceneDepth);
       fillWithFog(pass);
+      this.#field.measureOpeningFog(pass);
+      this.#field.measureWindReach(pass);
       this.#field.computeLight(pass);
     });
     this.#secondsSinceLight = 0;

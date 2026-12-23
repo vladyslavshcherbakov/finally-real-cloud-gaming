@@ -1,4 +1,3 @@
-//#include base_fog
 //#include solid_cells
 //#include hidden_cells
 //#include air_outflow
@@ -43,7 +42,7 @@ fn cellMotion(cellId: vec3u) -> CellMotion {
 }
 
 fn updatedDensity(cell: vec3i, carriedDensity: f32, motion: CellMotion, movedAir: f32, vortexEyeShare: f32, windReachHere: vec4f) -> f32 {
-  let baseFog = baseFogDensity(motion.centre);
+  let baseFog = textureLoad(openingFog, cell, 0).r;
   var density = densityStillInsideTheGrid(carriedDensity, motion, movedAir);
   density = densityAfterExpansion(density, cell, baseFog);
   density = densityAfterCreep(density, cell);
