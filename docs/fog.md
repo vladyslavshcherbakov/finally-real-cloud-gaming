@@ -22,6 +22,8 @@
 - That mixing reaches the far fog as weakly as the wind does.
 - In every part of the view, the wind reaches the air in front of the surface there, up to the sky.
 - The fog that touches a surface flies along it with the air in front of it, so the wind also carries away the last layer of fog on buildings and on the ground.
+- Air that meets a building or the ground flies on along it.
+- With the Curl noise algorithm the moving air carries eddies as wide as the wind, so the fog curls while it flies. Still air has no eddies. The "Vorticity" setting sets how strong they are, as it does for the swirls of the other algorithms.
 - The wind acts on the whole volume of fog between the viewer and the surface at once, with no layers and no front. Before it builds up, it reaches the fog right in front of the viewer at full strength and the fog at the surface with three fifths of it, falling smoothly in between, so the near fog thins a little faster. Two seconds of a full blow over a part of the view bring it to full strength through the whole depth there. Swipes and taps add up, and the air settles again over four seconds of calm. The same gesture clears every part of the view at the same pace, so no outline of the scene stays filled with fog. The wind clears a part of the view faster when it has more fog in front of its surface.
 - Over the sky, the fog ends at the same depth as everywhere else. No haze beyond that depth hides the sky.
 - The fog does not grow back. Fog that the wind pushes past the edge of the screen or into the distance is gone for good.

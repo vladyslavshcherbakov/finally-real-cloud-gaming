@@ -54,8 +54,7 @@ fn viewRay(canvasUv: vec2f) -> ViewRay {
 fn detailNoiseAt(viewPoint: vec3f, depthMetres: f32, firstPhaseOffset: vec3f, secondPhaseOffset: vec3f) -> f32 {
   let scale = cellsPerMetre(depthMetres);
   let metresPerCell = vec3f(1.0 / scale.x, -1.0 / scale.y, 1.0 / scale.z);
-  let phaseAge = fract(params.elapsedSeconds / params.detailFlowPeriodSeconds);
-  let firstPhaseWeight = 1.0 - abs(2.0 * phaseAge - 1.0);
+  let firstPhaseWeight = firstDetailPhaseWeight();
   let firstPoint = (viewPoint - firstPhaseOffset * metresPerCell) * params.detailScalePerMetre;
   let secondPoint = (viewPoint - secondPhaseOffset * metresPerCell) * params.detailScalePerMetre;
   let firstCoarse = textureSampleLevel(detailNoise, repeatSampler, firstPoint, 0.0).r;

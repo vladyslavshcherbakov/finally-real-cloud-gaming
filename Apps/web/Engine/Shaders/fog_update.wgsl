@@ -1,4 +1,5 @@
 //#include base_fog
+//#include solid_cells
 
 const LARGEST_STABLE_DIFFUSION_STEP = 0.16;
 const MOVED_AIR_FADE_SECONDS = 2.0;
@@ -37,10 +38,6 @@ fn airVelocity(cell: vec3i) -> vec3f {
   var cellInFront = cell;
   while (cellInFront.z > 0 && isSolid(cellInFront)) { cellInFront.z--; }
   return vec3f(textureLoad(velocity, cellInFront, 0).xy, 0.0);
-}
-
-fn isSolid(cell: vec3i) -> bool {
-  return textureLoad(solids, cell, 0).r > 0.5;
 }
 
 fn updatedDensity(cell: vec3i, carriedDensity: f32, motion: CellMotion, movedAir: f32, vortexEyeShare: f32, windReachHere: vec4f) -> f32 {

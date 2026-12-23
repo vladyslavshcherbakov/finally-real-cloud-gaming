@@ -14,6 +14,8 @@ const HALF_FLOAT_BYTES = 2;
 const VECTOR_BYTES = VALUES_PER_VECTOR * HALF_FLOAT_BYTES;
 const COPY_ROW_ALIGNMENT = 256;
 const SOLID_TEXEL = [255, 0, 0, 255];
+const FLOW_NOISE_LATTICE = [4, 4, 4];
+const LARGEST_FLOW_NOISE = 7;
 
 export class EngineBench {
   #params;
@@ -92,6 +94,14 @@ export class EngineBench {
 
 export function noNoise(device) {
   return { flow: createTexture3D(device, 'no flow noise', [1, 1, 1], 'rgba16float') };
+}
+
+export function roughFlowNoise(bench) {
+  const flow = createTexture3D(bench.device, 'rough flow noise', FLOW_NOISE_LATTICE, 'rgba16float');
+  const random = seededRandom(1);
+  const component = () => (random() * 2 - 1) * LARGEST_FLOW_NOISE;
+  bench.writeVectors(flow, () => [component(), component(), component(), 0.5]);
+  return { flow };
 }
 
 export function gridParams([gridWidth, gridHeight, gridDepth]) {

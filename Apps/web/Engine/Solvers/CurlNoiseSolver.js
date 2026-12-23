@@ -3,7 +3,7 @@ import { createTexture3D } from '../Gpu/gpuResources.js';
 const CURL_NOISE_FLOW_KERNEL = {
   shader: 'curl_noise_flow',
   bindings: {
-    velocity: 'texture3d', impulse: 'texture3d', solids: 'texture3d', windReach: 'texture3d', flowNoise: 'texture3d',
+    velocity: 'texture3d', impulse: 'texture3d', solids: 'texture3d', windReach: 'texture3d', fog: 'texture3d', flow: 'texture3d', flowNoise: 'texture3d',
     clampSampler: 'sampler', repeatSampler: 'sampler', impulseOut: 'write3d:rgba16float', velocityOut: 'write3d:rgba16float',
   },
 };
@@ -11,7 +11,7 @@ const CURL_NOISE_FLOW_KERNEL = {
 export class CurlNoiseSolver {
   static id = 'curl';
   static label = 'Curl noise';
-  static description = 'Kinematic, divergence-free procedural flow plus fading impulses. No pressure solve.';
+  static description = 'Gusts that fade as they fly, with eddies of curl noise in the moving air. No pressure solve.';
   static kernels = [CURL_NOISE_FLOW_KERNEL];
 
   #kernels;
@@ -49,7 +49,7 @@ export class CurlNoiseSolver {
     const nextIndex = 1 - this.#currentIndex;
     this.#kernels.kernel(CURL_NOISE_FLOW_KERNEL).dispatch(pass, {
       velocity: field.velocities[this.#currentIndex], impulse: this.#impulses[this.#currentIndex], solids: field.solids, windReach: field.windReach,
-      flowNoise: field.noise.flow, clampSampler: field.clampSampler, repeatSampler: field.repeatSampler,
+      fog: field.fog, flow: field.flow, flowNoise: field.noise.flow, clampSampler: field.clampSampler, repeatSampler: field.repeatSampler,
       impulseOut: this.#impulses[nextIndex], velocityOut: field.velocities[nextIndex],
     }, field.size);
     this.#currentIndex = nextIndex;

@@ -1,4 +1,4 @@
-import { EngineBench, noNoise } from './EngineBench.js';
+import { EngineBench, noNoise, roughFlowNoise } from './EngineBench.js';
 import { FogSimulation } from '../../Engine/FogSimulation.js';
 import { FOG_FIELD_KERNELS } from '../../Engine/Field/FogField.js';
 import { simulationParams } from '../../Engine/SimulationParams.js';
@@ -14,8 +14,10 @@ const FARTHEST_DEPTH_METRES = 1000;
 const LARGEST_DEPTH_CODE = 255;
 const EVEN_FOG = { quality: 'low', clumps: 0, heightFalloff: 1e6 };
 
-export async function simulatedFog({ solverId, gridSize, settings = {}, surfaceMetres = FARTHEST_DEPTH_METRES, script }) {
-  const simulationRun = await SimulationRun.start({ solverId, gridSize, settings: { ...defaultSettings(SOLVER_IDS), ...EVEN_FOG, ...settings }, surfaceMetres });
+export async function simulatedFog({ solverId, gridSize, settings = {}, surfaceMetres = FARTHEST_DEPTH_METRES, wallFromColumn = Infinity, hasFlowNoise = false, script }) {
+  const simulationRun = await SimulationRun.start({
+    solverId, gridSize, settings: { ...defaultSettings(SOLVER_IDS), ...EVEN_FOG, ...settings }, surfaceMetres, wallFromColumn, hasFlowNoise,
+  });
   for (const part of script) {
     if (part.resetsFog) simulationRun.resetFog();
     else simulationRun.blow(part);
@@ -42,15 +44,15 @@ class SimulationRun {
     this.#gridSize = gridSize;
   }
 
-  static async start({ solverId, gridSize, settings, surfaceMetres }) {
+  static async start({ solverId, gridSize, settings, surfaceMetres, wallFromColumn, hasFlowNoise }) {
     const Solver = solverClass(solverId);
     const bench = await EngineBench.open([...FOG_FIELD_KERNELS, ...Solver.kernels]);
-    const simulation = new FogSimulation({
-      device: bench.device, kernels: bench.kernels, noise: noNoise(bench.device), gridSize, Solver, quality: QUALITY_PRESETS[settings.quality],
-    });
+    const noise = hasFlowNoise ? roughFlowNoise(bench) : noNoise(bench.device);
+    const simulation = new FogSimulation({ device: bench.device, kernels: bench.kernels, noise, gridSize, Solver, quality: QUALITY_PRESETS[settings.quality] });
     const simulationRun = new SimulationRun({ bench, simulation, sceneDepth: evenSurface(bench.device, surfaceMetres), scene: openScene(gridSize), settings, gridSize });
     simulationRun.#writeParams(new FrameTime(0), []);
     simulation.prepare(simulationRun.#sceneDepth);
+    bench.writeSolids(simulation.field.solids, ([x]) => x >= wallFromColumn);
     return simulationRun;
   }
 

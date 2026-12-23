@@ -25,6 +25,11 @@ fn cellIndex(cell: vec3i) -> u32 {
 
 fn cellCentre(cell: vec3u) -> vec3f { return vec3f(cell) + 0.5; }
 
+fn firstDetailPhaseWeight() -> f32 {
+  let phaseAge = fract(params.elapsedSeconds / params.detailFlowPeriodSeconds);
+  return 1.0 - abs(2.0 * phaseAge - 1.0);
+}
+
 const NOT_FINITE_EXPONENT = 0x7f800000u;
 
 fn isFiniteNumber(value: f32) -> bool {
