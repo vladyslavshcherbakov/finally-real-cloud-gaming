@@ -184,6 +184,7 @@ const POINTER_SPEED_FOR_FULL_CLEANING = 0.4;
 const WIND_REACH_IN_RADII_SQUARED = 9.0;
 const VORTEX_TURNS_PER_SECOND_AT_THE_EYE_WALL = 1.0;
 const VORTEX_INWARD_SHARE_OF_THE_SPIN = 0.6;
+const VORTEX_INWARD_SHARE_IN_COMPRESSIBLE_AIR = 0.06;
 const VORTEX_SPIN_UP_PER_SECOND = 1.0;
 const VORTEX_REACH_IN_RADII_AT_THE_START = 3.0;
 const VORTEX_REACH_IN_RADII_FULLY_GROWN = 10.0;
@@ -214,20 +215,30 @@ fn windEffect(gridPoint: vec3f) -> WindEffect {
 }
 
 fn vortexEffect(vortex: VortexParams, gridPoint: vec3f) -> WindEffect {
-  let centreAtThisDepth = vec2f(vortex.u, vortex.v) + vec2f(vortex.leanU, vortex.leanV) * gridPoint.z / gridSize().z;
-  let fromCentre = (gridPoint.xy / gridSize().xy - centreAtThisDepth) * vec2f(params.canvasAspect, 1.0);
+  let fromCentre = fromVortexCentre(vortex, gridPoint);
   let radii = length(fromCentre) / vortex.radius;
-  let reachInRadii = mix(VORTEX_REACH_IN_RADII_AT_THE_START, VORTEX_REACH_IN_RADII_FULLY_GROWN, vortex.growth);
-  if (radii > reachInRadii) { return WindEffect(vec3f(0.0), 0.0, vec3f(0.0), 0.0); }
+  let shareInReach = vortexShareInReach(vortex, radii);
+  if (shareInReach == 0.0) { return WindEffect(vec3f(0.0), 0.0, vec3f(0.0), 0.0); }
   let outward = fromCentre / max(length(fromCentre), 1e-5);
   let alongTheSpin = vec2f(-outward.y, outward.x) * vortex.spin;
-  let shareOfTheEyeWallSpeed = 2.0 * radii / (1.0 + radii * radii) * (1.0 - smoothstep(reachInRadii - 1.0, reachInRadii, radii));
+  let shareOfTheEyeWallSpeed = 2.0 * radii / (1.0 + radii * radii) * shareInReach;
   let eyeWallSpeed = 2.0 * PI * VORTEX_TURNS_PER_SECOND_AT_THE_EYE_WALL * vortex.radius;
-  let screenAcceleration = (alongTheSpin - outward * VORTEX_INWARD_SHARE_OF_THE_SPIN)
+  let inwardShare = select(VORTEX_INWARD_SHARE_OF_THE_SPIN, VORTEX_INWARD_SHARE_IN_COMPRESSIBLE_AIR, params.isAirCompressible > 0.5);
+  let screenAcceleration = (alongTheSpin - outward * inwardShare)
     * eyeWallSpeed * shareOfTheEyeWallSpeed * vortex.strength * VORTEX_SPIN_UP_PER_SECOND;
   let eyeShare = min(1.0, exp(-(radii * radii) / (VORTEX_EYE_SHARE_OF_RADIUS * VORTEX_EYE_SHARE_OF_RADIUS)) * vortex.strength);
   let accelerationInCells = vec3f(screenVectorInCells(screenAcceleration), eyeShare * VORTEX_EYE_INTO_SCENE_PUSH);
   return WindEffect(vec3f(0.0), eyeShare, accelerationInCells, eyeShare);
+}
+
+fn fromVortexCentre(vortex: VortexParams, gridPoint: vec3f) -> vec2f {
+  let centreAtThisDepth = vec2f(vortex.u, vortex.v) + vec2f(vortex.leanU, vortex.leanV) * gridPoint.z / gridSize().z;
+  return (gridPoint.xy / gridSize().xy - centreAtThisDepth) * vec2f(params.canvasAspect, 1.0);
+}
+
+fn vortexShareInReach(vortex: VortexParams, radii: f32) -> f32 {
+  let reachInRadii = mix(VORTEX_REACH_IN_RADII_AT_THE_START, VORTEX_REACH_IN_RADII_FULLY_GROWN, vortex.growth);
+  return 1.0 - smoothstep(reachInRadii - 1.0, reachInRadii, radii);
 }
 
 fn screenVectorInCells(inScreenHeights: vec2f) -> vec2f {

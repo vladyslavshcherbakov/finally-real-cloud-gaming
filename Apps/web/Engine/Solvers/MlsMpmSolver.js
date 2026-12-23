@@ -3,8 +3,7 @@ import { LINEAR_WORKGROUP } from '../Gpu/Kernel.js';
 import { ParticleBuffer, particleKernels } from './ParticleBuffer.js';
 
 const MOST_PARTICLES = 1_500_000;
-const SUBSTEPS_PER_FRAME = 2;
-const BULK_STIFFNESS = 60;
+const GAS_STIFFNESS = 30;
 const SUMS_PER_CELL_BYTES = 16;
 
 const VEC4S_PER_PARTICLE = 3;
@@ -15,7 +14,9 @@ const PARTICLES_TO_GRID_KERNEL = {
 };
 const GRID_UPDATE_KERNEL = {
   shader: 'mpm_grid_update',
-  bindings: { gridSums: 'readWrite:array<i32>', acceleration: 'texture3d', solids: 'texture3d', velocityOut: 'write3d:rgba16float' },
+  bindings: {
+    gridSums: 'readWrite:array<i32>', previousVelocity: 'texture3d', acceleration: 'texture3d', solids: 'texture3d', velocityOut: 'write3d:rgba16float',
+  },
 };
 const GRID_TO_PARTICLES_KERNEL = {
   shader: 'mpm_grid_to_particles',
@@ -26,7 +27,7 @@ const GRID_TO_PARTICLES_KERNEL = {
 export class MlsMpmSolver {
   static id = 'mpm';
   static label = 'MLS-MPM gas';
-  static description = 'Material point method with APIC transfer and a weakly compressible gas.';
+  static description = 'Material point method with APIC transfer. A soft gas that the wind squeezes into dense rims.';
   static kernels = [...Object.values(particleKernels(VEC4S_PER_PARTICLE)), PARTICLES_TO_GRID_KERNEL, GRID_UPDATE_KERNEL, GRID_TO_PARTICLES_KERNEL];
 
   #kernels;
@@ -53,12 +54,8 @@ export class MlsMpmSolver {
     return this.#particles.count;
   }
 
-  solverParams(frameTime) {
-    return {
-      mpmSubstepSeconds: frameTime.simulationSeconds / SUBSTEPS_PER_FRAME,
-      bulkStiffness: BULK_STIFFNESS,
-      particlesPerCell: this.#particles.count / this.#field.cellCount,
-    };
+  solverParams() {
+    return { gasStiffness: GAS_STIFFNESS, particlesPerCell: this.#particles.count / this.#field.cellCount, isAirCompressible: 1 };
   }
 
   reset() {
@@ -73,16 +70,15 @@ export class MlsMpmSolver {
       this.#particles.scatterThroughGrid(pass);
       this.#needsReset = false;
     }
+    const previousVelocity = field.velocities[this.#currentVelocity];
+    const nodeVelocity = field.velocities[1 - this.#currentVelocity];
     this.#particles.sortByCell(pass);
-    field.computeAcceleration(pass, field.velocities[this.#currentVelocity]);
-    for (let substep = 0; substep < SUBSTEPS_PER_FRAME; substep++) {
-      const nodeVelocity = field.velocities[1 - this.#currentVelocity];
-      this.#particlesToGrid(pass);
-      this.#updateGrid(pass, nodeVelocity);
-      this.#gridToParticles(pass, nodeVelocity);
-      this.#currentVelocity = 1 - this.#currentVelocity;
-    }
-    field.velocity = field.velocities[this.#currentVelocity];
+    field.computeAcceleration(pass, previousVelocity);
+    this.#particlesToGrid(pass);
+    this.#updateGrid(pass, previousVelocity, nodeVelocity);
+    this.#gridToParticles(pass, nodeVelocity);
+    this.#currentVelocity = 1 - this.#currentVelocity;
+    field.velocity = nodeVelocity;
   }
 
   destroy() {
@@ -94,9 +90,11 @@ export class MlsMpmSolver {
     this.#kernels.kernel(PARTICLES_TO_GRID_KERNEL).dispatch(pass, { particles: this.#particles.buffer, gridSums: this.#gridSums }, [this.#particles.count]);
   }
 
-  #updateGrid(pass, nodeVelocity) {
+  #updateGrid(pass, previousVelocity, nodeVelocity) {
     const field = this.#field;
-    this.#kernels.kernel(GRID_UPDATE_KERNEL).dispatch(pass, { gridSums: this.#gridSums, acceleration: field.acceleration, solids: field.solids, velocityOut: nodeVelocity }, field.size);
+    this.#kernels.kernel(GRID_UPDATE_KERNEL).dispatch(pass, {
+      gridSums: this.#gridSums, previousVelocity, acceleration: field.acceleration, solids: field.solids, velocityOut: nodeVelocity,
+    }, field.size);
   }
 
   #gridToParticles(pass, nodeVelocity) {

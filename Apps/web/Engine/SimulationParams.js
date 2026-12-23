@@ -81,7 +81,7 @@ function windParams(settings) {
   return {
     windDriftX: settings.drift, windDriftY: 0, windDriftZ: settings.drift * 0.3, turbulenceMetresPerSecond: settings.turbulence,
     vorticityConfinement: settings.vorticity, damping: settings.damping,
-    windStrength: settings.windStrength, windRadius: settings.windRadius, wakeMixing: settings.wakeMixing,
+    windStrength: settings.windStrength, windRadius: settings.windRadius, wakeMixing: settings.wakeMixing, isAirCompressible: 0,
   };
 }
 

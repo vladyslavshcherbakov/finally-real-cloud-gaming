@@ -41,8 +41,9 @@ export class EngineBench {
     this.#params.upload();
   }
 
-  setWindSources(windSources) {
+  setWind({ windSources = [], vortices = [] }) {
     this.#params.setWindSources(windSources);
+    this.#params.setVortices(vortices);
     this.#params.upload();
   }
 

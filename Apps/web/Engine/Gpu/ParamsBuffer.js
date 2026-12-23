@@ -18,7 +18,7 @@ export const PARAM_FIELDS = [
   'vortexCount',
   'forwardScattering', 'multipleScattering', 'samplesPerSlice', 'debugView',
   'flipRatio',
-  'respawnFractionPerStep', 'mpmSubstepSeconds', 'bulkStiffness', 'particlesPerCell',
+  'respawnFractionPerStep', 'gasStiffness', 'particlesPerCell', 'isAirCompressible',
   'noiseSlabStart', 'lightBlend',
 ];
 

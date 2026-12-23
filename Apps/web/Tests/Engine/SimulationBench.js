@@ -50,7 +50,7 @@ class SimulationRun {
     const noise = hasFlowNoise ? roughFlowNoise(bench) : noNoise(bench.device);
     const simulation = new FogSimulation({ device: bench.device, kernels: bench.kernels, noise, gridSize, Solver, quality: QUALITY_PRESETS[settings.quality] });
     const simulationRun = new SimulationRun({ bench, simulation, sceneDepth: evenSurface(bench.device, surfaceMetres), scene: openScene(gridSize), settings, gridSize });
-    simulationRun.#writeParams(new FrameTime(0), []);
+    simulationRun.#writeParams(new FrameTime(0), {});
     simulation.prepare(simulationRun.#sceneDepth);
     bench.writeSolids(simulation.field.solids, ([x]) => x >= wallFromColumn);
     return simulationRun;
@@ -60,13 +60,13 @@ class SimulationRun {
     this.#simulation.resetFog(this.#sceneDepth);
   }
 
-  blow({ seconds, stepsPerSecond, windSources = [] }) {
+  blow({ seconds, stepsPerSecond, stepCount = Math.round(seconds * stepsPerSecond), windSources, vortices }) {
     const frameTime = new FrameTime(1 / stepsPerSecond);
-    for (let step = 0; step < Math.round(seconds * stepsPerSecond); step++) {
+    for (let step = 0; step < stepCount; step++) {
       this.#elapsedSeconds += frameTime.simulationSeconds;
       this.#frameIndex++;
       this.#simulation.advance(frameTime.simulationSeconds);
-      this.#writeParams(frameTime, windSources);
+      this.#writeParams(frameTime, { windSources, vortices });
       this.#bench.submit((pass) => this.#simulation.encodeStep(pass, this.#sceneDepth, this.#frameIndex));
     }
   }
@@ -80,7 +80,7 @@ class SimulationRun {
     return { velocities, densities };
   }
 
-  #writeParams(frameTime, windSources) {
+  #writeParams(frameTime, wind) {
     const { field, solver, secondsSinceLight } = this.#simulation;
     this.#bench.setParams({
       ...simulationParams({
@@ -89,7 +89,7 @@ class SimulationRun {
       }),
       ...solver.solverParams(frameTime),
     });
-    this.#bench.setWindSources(windSources);
+    this.#bench.setWind(wind);
   }
 }
 

@@ -4,6 +4,7 @@ struct MpmParticle {
 }
 
 const FIXED_POINT_SCALE = 2048.0;
+const STENCIL_SLOPE = 4.0;
 const FASTEST_PARTICLE_CELLS_PER_SECOND = 400.0;
 
 fn particleVelocity(particle: MpmParticle) -> vec3f {

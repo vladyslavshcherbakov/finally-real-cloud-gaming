@@ -1,11 +1,13 @@
 //#include base_fog
 //#include solid_cells
+//#include air_outflow
 
 const LARGEST_STABLE_DIFFUSION_STEP = 0.16;
 const MOVED_AIR_FADE_SECONDS = 2.0;
 const VORTEX_EYE_DISSIPATION_PER_SECOND = 6.0;
 const LAST_HAZE_SHARE_OF_BASE_FOG = 0.1;
 const LAST_HAZE_MIXING_SPEED_UP = 2.0;
+const MOST_SQUEEZED_FOG_PER_BASE_FOG = 2.5;
 
 struct CellMotion {
   centre: vec3f,
@@ -34,18 +36,24 @@ fn cellMotion(cellId: vec3u) -> CellMotion {
 }
 
 fn airVelocity(cell: vec3i) -> vec3f {
-  if (!isSolid(cell)) { return textureLoad(velocity, cell, 0).xyz; }
-  var cellInFront = cell;
-  while (cellInFront.z > 0 && isSolid(cellInFront)) { cellInFront.z--; }
-  return vec3f(textureLoad(velocity, cellInFront, 0).xy, 0.0);
+  let velocityHere = textureLoad(velocity, airCellAt(cell), 0).xyz;
+  return select(velocityHere, vec3f(velocityHere.xy, 0.0), isSolid(cell));
+}
+
+fn airCellAt(cell: vec3i) -> vec3i {
+  var airCell = cell;
+  while (airCell.z > 0 && isSolid(airCell)) { airCell.z--; }
+  return airCell;
 }
 
 fn updatedDensity(cell: vec3i, carriedDensity: f32, motion: CellMotion, movedAir: f32, vortexEyeShare: f32, windReachHere: vec4f) -> f32 {
   if (windReachHere.b < 0.5) { return fogJustInFront(cell); }
+  let baseFog = baseFogDensity(motion.centre);
   var density = densityStillInsideTheGrid(carriedDensity, motion, movedAir);
+  density = densityAfterExpansion(density, cell, baseFog);
   density = densityAfterCreep(density, cell);
-  density = densityAfterReturning(density, motion.centre);
-  density = densityAfterWakeMixing(density, movedAir, windReachHere, baseFogDensity(motion.centre));
+  density = densityAfterReturning(density, baseFog);
+  density = densityAfterWakeMixing(density, movedAir, windReachHere, baseFog);
   return densityAfterVortexEye(density, vortexEyeShare, windReachHere);
 }
 
@@ -61,6 +69,13 @@ fn densityStillInsideTheGrid(density: f32, motion: CellMotion, movedAir: f32) ->
 fn shareOfPointInsideGrid(point: vec3f) -> f32 {
   let distanceBeyondGrid = max(max(-point, point - gridSize()), vec3f(0.0));
   return clamp(1.0 - max(distanceBeyondGrid.x, max(distanceBeyondGrid.y, distanceBeyondGrid.z)), 0.0, 1.0);
+}
+
+fn densityAfterExpansion(density: f32, cell: vec3i, baseFog: f32) -> f32 {
+  if (params.isAirCompressible < 0.5) { return density; }
+  let airCell = airCellAt(cell);
+  let expansionPerSecond = airOutflow(airCell) / depthCubed(airCell);
+  return min(density * exp(-expansionPerSecond * stepSeconds()), max(density, baseFog * MOST_SQUEEZED_FOG_PER_BASE_FOG));
 }
 
 fn densityAfterCreep(density: f32, cell: vec3i) -> f32 {
@@ -80,8 +95,8 @@ fn neighbourDensity(neighbour: vec3i, ownDensity: f32) -> f32 {
   return textureLoad(fog, cell, 0).r;
 }
 
-fn densityAfterReturning(density: f32, centre: vec3f) -> f32 {
-  return density + (baseFogDensity(centre) - density) * (1.0 - exp(-params.returnRate * stepSeconds()));
+fn densityAfterReturning(density: f32, baseFog: f32) -> f32 {
+  return density + (baseFog - density) * (1.0 - exp(-params.returnRate * stepSeconds()));
 }
 
 fn densityAfterWakeMixing(density: f32, movedAir: f32, windReachHere: vec4f, baseFog: f32) -> f32 {

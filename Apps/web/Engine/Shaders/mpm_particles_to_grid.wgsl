@@ -13,13 +13,9 @@ fn main(@builtin(global_invocation_id) invocation: vec3u, @builtin(local_invocat
 }
 
 fn addParticleToTile(particle: MpmParticle, tileOrigin: vec3i) {
-  let substep = params.mpmSubstepSeconds;
-  let particleVolume = 1.0 / params.particlesPerCell;
-  let particleMass = particleVolume;
+  let particleMass = 1.0 / params.particlesPerCell;
   let stencil = quadraticStencil(particle.positionAndVolumeRatio.xyz);
-  let pressureTerm = -substep * 4.0 * params.bulkStiffness * particleVolume * (particle.positionAndVolumeRatio.w - 1.0);
-  let affineMomentum = particleAffine(particle) * particleMass
-    + mat3x3f(pressureTerm, 0.0, 0.0, 0.0, pressureTerm, 0.0, 0.0, 0.0, pressureTerm);
+  let affineMomentum = (particleAffine(particle) + pressurePush(particle.positionAndVolumeRatio.w)) * particleMass;
   let particleMomentum = particleMass * clamp(particleVelocity(particle), vec3f(-FASTEST_PARTICLE_CELLS_PER_SECOND), vec3f(FASTEST_PARTICLE_CELLS_PER_SECOND));
   for (var node = 0; node < 27; node++) {
     let nodeOffset = stencilNodeOffset(node);
@@ -32,4 +28,9 @@ fn addParticleToTile(particle: MpmParticle, tileOrigin: vec3i) {
     addNodeSum(tileOrigin, gridNode, 2, i32(round(nodeMomentum.z * FIXED_POINT_SCALE)));
     addNodeSum(tileOrigin, gridNode, 3, i32(round(weight * particleMass * FIXED_POINT_SCALE)));
   }
+}
+
+fn pressurePush(volumeRatio: f32) -> mat3x3f {
+  let push = stepSeconds() * STENCIL_SLOPE * params.gasStiffness * (1.0 - volumeRatio) * pressureAxisWeights();
+  return mat3x3f(push.x, 0.0, 0.0, 0.0, push.y, 0.0, 0.0, 0.0, push.z);
 }
