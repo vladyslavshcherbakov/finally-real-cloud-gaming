@@ -10,7 +10,6 @@ const GLOW_DESATURATION = 0.4;
 const FAINTEST_FOG = 0.002;
 const OPAQUE_TRANSMITTANCE = 0.002;
 const FINE_DETAIL_SCALE = 3.7;
-const SECOND_PHASE_SHIFT = vec3f(0.31, 0.57, 0.11);
 const LARGEST_PHASE = 2.0;
 const WHOLE_PHOTO_MIP = 16.0;
 const BRIGHTEST_FOG_OVER_SKY = 1.15;
@@ -58,7 +57,7 @@ fn detailNoiseAt(viewPoint: vec3f, depthMetres: f32, firstPhaseOffset: vec3f, se
   let phaseAge = fract(params.elapsedSeconds / params.detailFlowPeriodSeconds);
   let firstPhaseWeight = 1.0 - abs(2.0 * phaseAge - 1.0);
   let firstPoint = (viewPoint - firstPhaseOffset * metresPerCell) * params.detailScalePerMetre;
-  let secondPoint = (viewPoint - secondPhaseOffset * metresPerCell) * params.detailScalePerMetre + SECOND_PHASE_SHIFT;
+  let secondPoint = (viewPoint - secondPhaseOffset * metresPerCell) * params.detailScalePerMetre;
   let firstCoarse = textureSampleLevel(detailNoise, repeatSampler, firstPoint, 0.0).r;
   let secondCoarse = textureSampleLevel(detailNoise, repeatSampler, secondPoint, 0.0).r;
   let firstFine = textureSampleLevel(detailNoise, repeatSampler, firstPoint * FINE_DETAIL_SCALE, 0.0);

@@ -144,6 +144,14 @@ export class EnvironmentPage {
     }, region);
   }
 
+  async pictureChangeOver(seconds, region) {
+    return this.page.evaluate(async ([secondsToAdvance, canvasRegion]) => {
+      const pictureBefore = await window.environment.capture();
+      await window.environment.advanceSeconds(secondsToAdvance);
+      return (await window.environment.capture()).meanDifference(pictureBefore, canvasRegion);
+    }, [seconds, region]);
+  }
+
   async viewFingerprints(views) {
     return this.page.evaluate(async (viewNames) => {
       const fingerprints = {};

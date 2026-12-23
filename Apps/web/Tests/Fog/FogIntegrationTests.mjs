@@ -42,6 +42,16 @@ test('fog_whenLeftAlone_doesNotThinByItself', async () => {
   await environment.close();
 });
 
+test('stillFog_halfADetailPeriodLater_looksTheSame', async () => {
+  const environment = await harness.openEnvironment({ fogThickness: 1, detail: 1, detailScale: 0.05, detailFlowPeriod: 1, diffusion: 0 });
+  await environment.advance(3);
+
+  const pictureChange = await environment.pictureChangeOver(0.5, WHOLE_FRAME);
+
+  assert.ok(pictureChange < 0.0001, `mean change of the picture: ${pictureChange}`);
+  await environment.close();
+});
+
 test('loadingMessage_whileTheFogGrows_showsItsProgressAsAPercentage', async () => {
   const environment = await harness.openEnvironment();
 
