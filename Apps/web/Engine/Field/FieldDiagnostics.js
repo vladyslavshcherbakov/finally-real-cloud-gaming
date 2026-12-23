@@ -1,4 +1,5 @@
-const STAT_COUNT = 41;
+import { ReadbackBuffer } from '../Gpu/ReadbackBuffer.js';
+
 const STATS_BYTES = 256;
 const FOG_SUM_UNITS_PER_BASE_FOG = 100;
 const PROBE_COLUMN_X = 11;
@@ -21,7 +22,6 @@ export class FieldDiagnostics {
   #kernels;
   #stats;
   #readback;
-  #isReading = false;
   #measuredColumnCount = 0;
 
   constructor(device, kernels) {
@@ -30,14 +30,14 @@ export class FieldDiagnostics {
     this.#stats = device.createBuffer({
       label: 'field diagnostics', size: STATS_BYTES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
     });
-    this.#readback = device.createBuffer({ label: 'field diagnostics readback', size: STATS_BYTES, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+    this.#readback = new ReadbackBuffer(device, 'field diagnostics readback', STATS_BYTES);
   }
 
   get canMeasure() {
-    return !this.#isReading;
+    return this.#readback.isFree;
   }
 
-  measure(pass, field, probedUv) {
+  measure(encoder, field, probedUv) {
     const startingWords = new Uint32Array(STATS_BYTES / 4);
     if (probedUv !== null) {
       startingWords[PROBE_COLUMN_X] = Math.min(field.size[0] - 1, Math.max(0, Math.floor(probedUv.u * field.size[0])));
@@ -46,27 +46,18 @@ export class FieldDiagnostics {
     }
     this.#device.queue.writeBuffer(this.#stats, 0, startingWords);
     this.#measuredColumnCount = field.columnCount;
+    const pass = encoder.beginComputePass({ label: 'field diagnostics' });
     this.#kernels.kernel(FIELD_DIAGNOSTICS_KERNEL).dispatch(pass, {
       velocity: field.velocity, velocityA: field.velocities[0], velocityB: field.velocities[1], velocityC: field.velocities[2], fog: field.fog, acceleration: field.acceleration, vorticity: field.vorticity,
       pressure: field.pressure, divergence: field.divergence, stats: this.#stats,
       windReach: field.windReach, flow: field.flow, windBuildUp: field.windBuildUp,
     }, field.size);
-  }
-
-  copyForReading(encoder) {
-    this.#isReading = true;
-    encoder.copyBufferToBuffer(this.#stats, 0, this.#readback, 0, STATS_BYTES);
+    pass.end();
+    this.#readback.copyFrom(encoder, this.#stats);
   }
 
   async read() {
-    try {
-      await this.#readback.mapAsync(GPUMapMode.READ);
-      const words = new Uint32Array(this.#readback.getMappedRange().slice(0, STAT_COUNT * 4));
-      this.#readback.unmap();
-      return fieldStats(words, this.#measuredColumnCount);
-    } finally {
-      this.#isReading = false;
-    }
+    return fieldStats(new Uint32Array(await this.#readback.bytes()), this.#measuredColumnCount);
   }
 
   destroy() {

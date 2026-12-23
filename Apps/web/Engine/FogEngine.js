@@ -276,17 +276,15 @@ export class FogEngine {
     const encoder = this.#device.createCommandEncoder({ label: 'frame' });
     const pass = encoder.beginComputePass({ label: 'simulation', timestampWrites: isTimed ? this.#timer.startWrites : undefined });
     this.#simulation.encodeStep(pass, this.#scene.depthCodes, this.#frameIndex);
-    const field = this.#simulation.field;
-    const diagnostics = field.diagnostics;
-    const isDiagnosed = this.#diagnosticsLog.isReadingDue && diagnostics.canMeasure;
-    if (isDiagnosed) diagnostics.measure(pass, field, this.#probedUv);
     pass.end();
+    const field = this.#simulation.field;
     this.#renderer.render(encoder, this.#frameTarget.currentView(), field, this.#scene, isTimed ? this.#timer.endWrites : undefined);
     if (isTimed) this.#timer.copyResults(encoder);
-    if (isDiagnosed) diagnostics.copyForReading(encoder);
+    const isDiagnosed = this.#diagnosticsLog.isReadingDue && field.diagnostics.canMeasure;
+    if (isDiagnosed) field.diagnostics.measure(encoder, field, this.#probedUv);
     this.#device.queue.submit([encoder.finish()]);
     if (isDiagnosed) {
-      this.#diagnosticsLog.report(diagnostics.read(), {
+      this.#diagnosticsLog.report(field.diagnostics.read(), {
         solverId: this.#settings.values.solver, preset: this.#settings.values.quality, gridSize: field.size,
         framesPerSecond: this.stats.framesPerSecond, windSourceCount: this.#windSourceCount,
       });
