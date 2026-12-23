@@ -21,15 +21,15 @@
 - Air the wind set moving mixes clean air into the fog it carries for about two seconds, wherever that air flows. Each pass over a spot thins the fog the air has reached by about the same amount, however fast the pass. Where less than a tenth of the fog is left, the mixing speeds up, up to three times as fast as the haze thins away, so the last haze does not linger.
 - That mixing reaches the far fog as weakly as the wind does.
 - In every part of the view, the wind reaches the air in front of the surface there, up to the sky.
-- The fog that touches a surface flies along it with the air in front of it, so the wind also carries away the last layer of fog on buildings and on the ground.
-- Air that meets a building or the ground flies on along it.
+- The wind moves the fog right at a surface like the fog in front of it, so it also carries away the last layer of fog on buildings and on the ground.
+- Air that meets a building flies on along it. Sloping ground does not hold the air back, so a swipe over a road leaves no stripes of fog across it.
 - With the MLS-MPM gas algorithm the wind squeezes the air. A tap opens a hole and packs the fog into a dense rim around it, and a swipe pushes the fog into dense edges beside its path. Squeezed fog gets at most two and a half times as dense as the base fog. The pressure that a blow leaves in the air fades within a third of a second, so the fog does not spring back into the hole. In the other algorithms the air flows around and never gets denser.
 - With the Curl noise algorithm the moving air carries eddies as wide as the wind, so the fog curls while it flies. Still air has no eddies. The "Vorticity" setting sets how strong they are, as it does for the swirls of the other algorithms.
 - The wind acts on the whole volume of fog between the viewer and the surface at once, with no layers and no front. Before it builds up, it reaches the fog right in front of the viewer at full strength and the fog at the surface with three fifths of it, falling smoothly in between, so the near fog thins a little faster. Two seconds of a full blow over a part of the view bring it to full strength through the whole depth there. Swipes and taps add up, and the air settles again over four seconds of calm. The same gesture clears every part of the view at the same pace, so no outline of the scene stays filled with fog. The wind clears a part of the view faster when it has more fog in front of its surface.
 - Over the sky, the fog ends at the same depth as everywhere else. No haze beyond that depth hides the sky.
 - The fog does not grow back. Fog that the wind pushes past the edge of the screen or into the distance is gone for good.
 - Fog that stays on the screen creeps into clear air. It does not creep behind surfaces, so still fog keeps its amount.
-- Fog lives only in front of the surfaces of the photo. Behind a surface each cell only repeats the fog just in front of it, so fog that swirls against a building is neither lost nor kept hidden where the wind cannot reach.
+- Fog lives only in front of the surfaces of the photo. Behind a surface each cell only repeats the fog that the player sees next to it, in front of the surface or beside it. So fog that swirls against a building is neither lost nor kept hidden where the wind cannot reach, and no old fog shows beside a post.
 - Without wind the fog never thins by itself.
 - Air that the wind set moving opens the edge of the screen it reaches, for about two seconds after the wind stops. Fog it carries out does not flow back in. Elsewhere the air beyond the edge is like the air at the edge.
 - The "Return speed" setting makes the fog flow back to its base state. It is off by default.
@@ -37,7 +37,7 @@
 ## Depth
 
 - The fog stops at the surface of the photo, so it lies in front of buildings and hides behind them.
-- Buildings and the ground are solid for the fog.
+- Buildings and the ground are solid for the fog. The fog passes through things that are thinner than a cell of the grid, such as a railing.
 - The fog is never brighter than the sky of the scene, so thinned fog does not glare.
 - The fog is lit as one even layer, so its light and shade do not trace the shapes behind it.
 

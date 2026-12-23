@@ -6,7 +6,6 @@ const SECONDS_OF_STILL_AIR_TO_SETTLE = 4.0;
 const MOVED_AIR_SHARE_OF_STILL_AIR = 0.02;
 const NEAREST_SLICE = 0u;
 const COLUMN_OPTICAL_DEPTH_CLEARED_AT_THE_PLAIN_RATE = 15.0;
-const WIND_REACH_BEYOND_THE_SURFACE = 1.15;
 
 @compute @workgroup_size(WORKGROUP_SIZE_X, WORKGROUP_SIZE_Y, WORKGROUP_SIZE_Z)
 fn main(@builtin(global_invocation_id) column: vec3u) {
@@ -45,15 +44,8 @@ fn storeWindReachOfEachSlice(column: vec2u, surfaceMetres: f32, buildUp: f32, cl
   let farthestWeakening = FARTHEST_WEAKENING_BEFORE_THE_WIND_BUILDS_UP * (1.0 - buildUp);
   for (var slice = 0u; slice < u32(params.gridDepth); slice++) {
     let shareOfTheWayToTheSurface = clamp(sliceDepthMetres(f32(slice) + 0.5) / fogMetresInFrontOf(surfaceMetres), 0.0, 1.0);
-    let reach = (1.0 - farthestWeakening * shareOfTheWayToTheSurface) * shareInFrontOfSurface(slice, surfaceMetres);
-    textureStore(windReachOut, vec3u(column, slice), vec4f(reach, clearingSpeedUp, fogCanLiveIn(slice, surfaceMetres), openingPerMeanBaseFog));
+    let isInFrontOfTheSurface = select(0.0, 1.0, sliceDepthMetres(f32(slice)) < surfaceMetres);
+    let reach = (1.0 - farthestWeakening * shareOfTheWayToTheSurface) * isInFrontOfTheSurface;
+    textureStore(windReachOut, vec3u(column, slice), vec4f(reach, clearingSpeedUp, isInFrontOfTheSurface, openingPerMeanBaseFog));
   }
-}
-
-fn shareInFrontOfSurface(slice: u32, surfaceMetres: f32) -> f32 {
-  return 1.0 - smoothstep(surfaceMetres * 0.9, surfaceMetres * WIND_REACH_BEYOND_THE_SURFACE, sliceDepthMetres(f32(slice) + 0.5));
-}
-
-fn fogCanLiveIn(slice: u32, surfaceMetres: f32) -> f32 {
-  return select(0.0, 1.0, sliceDepthMetres(f32(slice)) < surfaceMetres);
 }

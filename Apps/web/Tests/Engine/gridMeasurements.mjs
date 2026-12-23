@@ -1,3 +1,9 @@
+export const FOG_REACH_METRES = 350;
+
+export function sliceDepthMetres([, , depth], slice) {
+  return FOG_REACH_METRES ** (slice / depth);
+}
+
 export function cellAt([width, height], [x, y, z]) {
   return x + width * (y + height * z);
 }

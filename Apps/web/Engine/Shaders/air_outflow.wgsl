@@ -12,7 +12,7 @@ fn airOutflow(cell: vec3i) -> f32 {
 fn faceFlux(cell: vec3i, neighbour: vec3i, ownVelocity: vec3f, axis: i32) -> f32 {
   let ownFlux = ownVelocity[axis] * depthCubed(cell);
   if (!isInsideGrid(neighbour)) { return ownFlux; }
-  if (isSolid(neighbour)) { return 0.0; }
+  if (isSolid(neighbour)) { return select(0.0, ownFlux, params.isAirCompressible > 0.5 && !isWall(neighbour)); }
   return 0.5 * (ownFlux + finiteOrZero(textureLoad(velocity, neighbour, 0).xyz)[axis] * depthCubed(neighbour));
 }
 

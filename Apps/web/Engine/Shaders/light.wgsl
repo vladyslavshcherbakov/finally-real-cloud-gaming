@@ -1,3 +1,5 @@
+//#include hidden_cells
+
 const FIRST_LIGHT_STEP_METRES = 0.5;
 const LIGHT_STEP_GROWTH = 1.8;
 const SUN_LIGHT_STEPS = 9;
@@ -28,6 +30,10 @@ fn opticalDepthToward(start: vec3f, direction: vec3f, steps: i32) -> f32 {
 @compute @workgroup_size(WORKGROUP_SIZE_X, WORKGROUP_SIZE_Y, WORKGROUP_SIZE_Z)
 fn main(@builtin(global_invocation_id) cell: vec3u) {
   if (any(cell >= vec3u(gridSize()))) { return; }
+  if (isHidden(vec3i(cell))) {
+    textureStore(lightOut, cell, seenNextTo(vec3i(cell), previousLight));
+    return;
+  }
   let cellViewPoint = viewPosition(cellCentre(cell));
   let opticalDepthToSun = opticalDepthToward(cellViewPoint, sunDirection(), SUN_LIGHT_STEPS);
   let opticalDepthToSky = opticalDepthToward(cellViewPoint, groundNormal(), SKY_LIGHT_STEPS);

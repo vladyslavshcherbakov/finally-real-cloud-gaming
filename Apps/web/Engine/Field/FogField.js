@@ -6,8 +6,10 @@ const VECTOR_FORMAT = 'rgba16float';
 const VECTOR_OUT = `write3d:${VECTOR_FORMAT}`;
 const SOLIDS_FORMAT = 'rgba8unorm';
 
+const COLUMN_WORKGROUP = [8, 8, 1];
 const SOLIDS_KERNEL = {
   shader: 'solids',
+  workgroupSize: COLUMN_WORKGROUP,
   bindings: { sceneDepth: 'texture2d', clampSampler: 'sampler', solidsOut: `write3d:${SOLIDS_FORMAT}` },
 };
 const FOG_RESET_KERNEL = {
@@ -30,7 +32,7 @@ const VORTICITY_KERNEL = {
 };
 const WIND_REACH_KERNEL = {
   shader: 'wind_reach',
-  workgroupSize: [8, 8, 1],
+  workgroupSize: COLUMN_WORKGROUP,
   bindings: {
     fog: 'texture3d', flow: 'texture3d', sceneDepth: 'texture2d', flowNoise: 'texture3d', clampSampler: 'sampler', repeatSampler: 'sampler',
     windBuildUp: 'readWrite:array<f32>', windReachOut: VECTOR_OUT,
@@ -57,7 +59,7 @@ const FOG_UPDATE_BINDINGS = {
 const FOG_UPDATE_KERNEL = { shader: 'fog_update', bindings: FOG_UPDATE_BINDINGS };
 const LIGHT_KERNEL = {
   shader: 'light',
-  bindings: { fog: 'texture3d', solids: 'texture3d', previousLight: 'texture3d', clampSampler: 'sampler', lightOut: VECTOR_OUT },
+  bindings: { fog: 'texture3d', solids: 'texture3d', windReach: 'texture3d', previousLight: 'texture3d', clampSampler: 'sampler', lightOut: VECTOR_OUT },
 };
 
 export const FOG_FIELD_KERNELS = [
@@ -121,7 +123,7 @@ export class FogField {
   }
 
   buildSolids(pass, sceneDepth) {
-    this.#kernels.kernel(SOLIDS_KERNEL).dispatch(pass, { sceneDepth, clampSampler: this.clampSampler, solidsOut: this.solids }, this.size);
+    this.#kernels.kernel(SOLIDS_KERNEL).dispatch(pass, { sceneDepth, clampSampler: this.clampSampler, solidsOut: this.solids }, [this.size[0], this.size[1], 1]);
     this.pressureSolver.buildLevelSolids(pass, this.solids);
   }
 
@@ -177,7 +179,8 @@ export class FogField {
 
   computeLight(pass) {
     this.#kernels.kernel(LIGHT_KERNEL).dispatch(pass, {
-      fog: this.fog, solids: this.solids, previousLight: this.light, clampSampler: this.clampSampler, lightOut: this.lightTextures[1 - this.#lightIndex],
+      fog: this.fog, solids: this.solids, windReach: this.windReach, previousLight: this.light, clampSampler: this.clampSampler,
+      lightOut: this.lightTextures[1 - this.#lightIndex],
     }, this.size);
     this.#lightIndex = 1 - this.#lightIndex;
   }
